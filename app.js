@@ -1158,7 +1158,7 @@ function contrib(p,k){ const sc=useBonus?97:100; return sc*(W[k]/SCN.tot)*get(p,
 function blockRank(p,k){ const v=get(p,k); let r=1; for(const q of P) if(get(q,k)>v) r++; return r; }
 /* ---------- carta del jugador y de la temporada ---------- */
 // Valoración 0-99 de un bloque: 50 ≈ jugador medio de la historia, ~11 puntos por desviación, 99 = lo máximo.
-const RATE=v=>v==null||isNaN(v)?'—':Math.max(1,Math.min(99,Math.round(52.6+11.3*v)));
+const RATE=v=>v==null||!Number.isFinite(v)?'—':Math.max(1,Math.min(99,Math.round(52.6+11.3*v)));
 let FULLD=false;                                   // detalle completo de la ficha abierto
 function pcard(o){
   const {head,att,hon,note}=o;

@@ -38,6 +38,9 @@ check('NaN' not in txt, 'no hay valores NaN serializados en los datos')
 
 # ---------------------------------------------------------------- el índice
 R = pd.read_csv(ROOT / '_build' / 'statgoat_full.csv')
+_bmax = max(R[c].max() for c in ['PROD', 'EFIC', 'IMPACTO', 'DEF', 'PLAYOFFS', 'TITULOS', 'PREMIOS'] if c in R)
+print(('  OK   ' if _bmax <= 4.5 else '  AVISO ') + f'carta: el bloque más alto de la historia es +{_bmax:.2f} (la escala 0-99 llega a 99 en +4,5'
+      + ('' if _bmax <= 4.5 else '; hay jugadores cortados en 99, revisar RSL en app.js y la leyenda') + ')')
 check(len(R) > 2500, f'suficientes jugadores puntuados ({len(R)})')
 check(R['STATGOAT'].notna().all(), 'ninguna puntuación es nula')
 check(R['STATGOAT'].is_monotonic_decreasing, 'el ranking está ordenado')

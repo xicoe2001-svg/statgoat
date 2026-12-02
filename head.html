@@ -215,9 +215,9 @@ td.bar{width:38%;min-width:130px}
 #more{width:100%;margin-top:14px;padding:10px}
 
 /* ---------- carta del jugador ---------- */
-.pcard{border:2px solid var(--ink);background:var(--maple);max-width:640px;width:100%}
+.pcard{border:2px solid var(--ink);background:var(--maple);max-width:560px;width:100%}
 .ptop{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}
-.ptop .pcard{flex:1 1 360px}
+.ptop .pcard{flex:0 1 560px}
 .ptop .evo{flex:1 1 420px;min-width:0}
 .pc-top{display:flex;gap:14px;align-items:center;background:var(--ink);color:var(--line);padding:12px 14px}
 .pc-ovr{display:flex;flex-direction:column;align-items:center;min-width:64px;padding-right:14px;border-right:1px solid rgba(246,239,226,.25)}
@@ -227,7 +227,7 @@ td.bar{width:38%;min-width:130px}
 .pc-id{min-width:0}
 .pc-id h3{font-family:Archivo;font-weight:800;font-size:21px;line-height:1.1;margin:0 0 4px;letter-spacing:-.01em}
 .pc-id p{margin:0;font-size:13.5px;line-height:1.35;opacity:.85}
-.pc-att{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px 16px;padding:14px}
+.pc-att{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px;padding:14px}
 .pa{display:grid;grid-template-columns:42px 1fr;column-gap:9px;align-items:center}
 .pa b{grid-row:1/3;font-family:Archivo;font-weight:800;font-size:19px;line-height:1;color:#fff;background:var(--c);text-align:center;padding:8px 0}
 .pa span{font-family:Archivo;font-size:10.5px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;align-self:end}
@@ -252,7 +252,7 @@ td.bar{width:38%;min-width:130px}
 .pc-more{grid-column:1/-1;justify-self:start;font-size:12.5px;padding:8px 14px}
 .dfull{display:contents}
 .dfull[hidden]{display:none}
-@media(max-width:640px){.pc-ovr b{font-size:34px}.pc-id h3{font-size:18px}.pc-att{grid-template-columns:1fr 1fr;gap:9px 12px;padding:12px}
+@media(max-width:640px){.pc-ovr b{font-size:34px}.pc-id h3{font-size:18px}.pc-att{gap:9px 12px;padding:12px}
   .pa{grid-template-columns:38px 1fr;column-gap:7px}.pa b{font-size:17px;padding:7px 0}.pa span{font-size:9.5px;letter-spacing:.03em}}
 /* ---------- ficha ---------- */
 tr.det td{padding:2px 8px 22px;background:var(--line)}

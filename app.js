@@ -119,6 +119,14 @@ es:{
   lg_attr:'<b>Atribución.</b> Los datos originales conservan sus licencias de origen. Si reutilizas este índice, cita Basketball-Reference.',
   lg_aff:'<b>Sin afiliación.</b> STATGOAT no está afiliado ni respaldado por la NBA, la NBPA ni Basketball-Reference.',
   lg_war:'<b>Sin garantía.</b> Esto es un análisis histórico bajo una ponderación concreta. No es una predicción, ni una recomendación de apuestas, ni una verdad establecida.',
+  pc:{ovr:'NOTA',mean:'media',open:'Abrir',better:x=>`mejor que el ${x}`,best:'el mejor de todos',tie:x=>`en el valor más bajo, con el ${x} de los jugadores`,tap:'Cada punto es un jugador; la línea, la media. Toca un punto para ver quién es.',
+    npts:(n,y)=>y?`${mil(n)} jugadores de ${seasonLabel(y)}`:`${mil(n)} jugadores`,
+    hint:'Toca un bloque para ver dónde queda frente a todos los demás.',more:'Ver el cálculo y todas las estadísticas ▼',less:'Ocultar el detalle ▲',
+    note:'Cada bloque, de 0 a 99. No es un porcentaje ni una nota sobre 100: es la misma desviación del cálculo en otra escala. 50 es la media, cada desviación vale 12,25 puntos y +4 es 99. La nota y el puesto son los de la clasificación con tus pesos. Toca un bloque para ver dónde queda frente a todos los jugadores y a qué porcentaje supera.',
+    snote:'Cada bloque, de 0 a 99, en la misma escala que la carta de los jugadores: no es un porcentaje, es la desviación (50 la media, +4 = 99). La nota y el puesto son los de Mejores temporadas con tus pesos. Toca un bloque para compararlo con todos los jugadores de esa temporada.',
+    hon:{ring:n=>n===1?'1 anillo':n+' anillos',fmvp:n=>n+' MVP de las Finales',mvp:n=>n+' MVP',dpoy:n=>n+' DPOY',ast:n=>n+' All-Star'},
+    shon:{champ:'Campeón',fmvp:'MVP de las Finales',mvp:'MVP',dpoy:'DPOY',as:'All-Star',anba:t=>'All-NBA '+({'1st':'1.º','2nd':'2.º','3rd':'3.º'}[t]||t)},
+    seas:n=>n===1?'1 temporada':n+' temporadas'},
   blocks:{PROD:'Producción',EFIC:'Eficiencia',IMPACTO:'Impacto',DEF:'Defensa',PLAYOFFS:'Playoffs',TITULOS:'Títulos',PREMIOS:'Premios'},
   tips:{PROD:'Pts, reb, as, robos y tapones por partido en z-score de su temporada',
     EFIC:'Puntos añadidos por anotar por encima del TS% de su liga (eficiencia × volumen) y control de pérdidas',
@@ -159,7 +167,7 @@ es:{
     aCols:['Año','MVP','All-NBA','All-Star'],aSum:(m,a,s)=>`Votos al MVP: ${m} (45 %) · All-NBA: ${a} (35 %) · All-Star: ${s} (20 %)`,
     aNone:'Sin premios individuales.',mvpWin:'MVP',tier:['','1.er equipo','2.º equipo','3.er equipo'],place:r=>`${r}.º`},
     strength:'FUERZA POR BLOQUE',
-    strengthNote:n=>`Desviaciones típicas sobre la media de los ${n} jugadores medibles. 0 = jugador medio del grupo · +2 = mejor que el 97,7%.`,
+    strengthNote:n=>`Desviaciones típicas sobre la media de los ${n} jugadores medibles. 0 = media del grupo · +2 = mejor que el 95 % de ellos (en una campana perfecta serían el 97,7 %, pero los datos no lo son).`,
     partialNote:'<b>Datos parciales:</b> su época no registraba parte de las métricas del modelo, así que estos bloques descansan sobre menos indicadores.',
     best3:'SUS TRES MEJORES TEMPORADAS',cols:['AÑO','EQUIPO','PTS','REB','AST','PER','WS/48','BPM'],
     best3Note:'Ordenadas por un compuesto de producción, eficiencia, impacto y defensa medido en z-score de su propio año, no por puntos.'},
@@ -168,7 +176,7 @@ es:{
 <p class="lead">Los colores son los mismos en los iconos de los pesos y en la barra de cada jugador, así que la barra se lee directamente como el reparto de su puntuación.</p>
 <h3>LOS SIETE BLOQUES</h3><dl class="gl">${glossBlocks('en la ponderación base')}</dl>
 <h3>LAS MÉTRICAS QUE HAY DENTRO</h3><dl class="gl">
-<dt>z-score</dt><dd>Cuántas desviaciones típicas por encima o por debajo está el jugador respecto a la media de los jugadores cualificados <b>de esa misma temporada</b>. 0 es un jugador medio de su año; +2 significa mejor que el 97,7% de sus contemporáneos. Es el mecanismo que permite comparar 1962 con ${SMAX}. Se recorta a ±4.</dd>
+<dt>z-score</dt><dd>Cuántas desviaciones típicas por encima o por debajo está el jugador respecto a la media de los jugadores cualificados <b>de esa misma temporada</b>. 0 es la media de su año; +2 deja por debajo a un 96-97 % de sus contemporáneos (en una campana perfecta serían el 97,7 %; las estadísticas reales tienen más jugadores un poco por debajo de la media y pocas estrellas muy arriba). Es el mecanismo que permite comparar 1962 con ${SMAX}. Se recorta a ±4.</dd>
 <dt>PER</dt><dd>Player Efficiency Rating. Resume toda la producción de caja por minuto en un número, ajustado al ritmo y calibrado para que la media de la liga sea siempre 15. No ve defensa más allá de robos y tapones. <b>No entra en la nota</b>: es casi producción por minuto y repetía lo que ya mide Producción. Se muestra solo como referencia.</dd>
 <dt>TS%</dt><dd>True Shooting. Porcentaje de acierto que pone triples, dobles y tiros libres en la misma escala: <code>PTS / (2 × (TCI + 0,44 × TLI))</code>.</dd>
 <dt>USG%</dt><dd>Porcentaje de las jugadas de su equipo que termina el jugador (tiro, falta recibida o pérdida) mientras está en pista. Mide cuánto ataque le pasa por las manos, no lo bien que lo resuelve.</dd>
@@ -195,6 +203,7 @@ es:{
 <dt>Quién entra</dt><dd>Los ${n} jugadores con al menos una temporada de 1.000+ minutos. Por debajo de eso el modelo no tiene nada que medir.</dd>
 </dl>
 <h3>LAS VISTAS DE LA WEB</h3><dl class="gl">
+<dt>La carta</dt><dd>Al abrir un jugador o una temporada sale primero su carta: la nota y el puesto con tus pesos, y cada bloque de 0 a 99. Esa cifra no es un porcentaje ni una nota sobre 100: es la misma desviación del cálculo en otra escala, 50 + 12,25 × desviación. La media queda en 50, +1 en 62, +2 en 75, +3 en 87 y +4 en 99 (por debajo, −1 en 38 y −2 en 25). Así cada punto de la carta pesa lo mismo en la nota, esté donde esté: subir de 87 a 99 cuenta igual que de 50 a 62, aunque arriba haya muchos menos jugadores. Por eso no se usa el porcentaje, que daría 99 a casi todas las estrellas y estiraría las diferencias pequeñas de la zona media. El porcentaje real sale al tocar el bloque: +1 supera a un 86 % de los jugadores, +2 a un 95 % y +3 a un 99 %. No cambia nada del cálculo. Al tocar un bloque, un gráfico de puntos lo sitúa frente a todos los jugadores (en la carta de una temporada, frente a todos los jugadores de ese año): cada punto es un jugador y la línea discontinua es la media; encima, a qué porcentaje de ellos supera. Debajo, el botón «Ver el cálculo y todas las estadísticas» abre todo el detalle.</dd>
 <dt>De dónde sale la nota</dt><dd>En la ficha de cada jugador, cada bloque se despliega: las temporadas que cuentan y sus estadísticas, el cálculo de carrera (40 % mejores 3, 40 % mejores 7, 20 % acumulado), sus playoffs eliminatoria a eliminatoria, cada anillo con su valor y los premios año a año. A la derecha de cada bloque, los puntos que aporta a su nota con los pesos que tengas puestos: el punto de partida (todos los bloques en 0) más esos aportes da su nota. En Mejores temporadas, la ficha hace lo mismo con un solo año: cada métrica con su valor, su z frente a su liga ese año, su peso y lo que aporta; los playoffs de ese año con su previsión; el anillo según su parte de las Win Shares del equipo, y los premios de esa temporada.</dd>
 <dt>Evolución y tendencia</dt><dd>La ficha de cada jugador dibuja la nota de cada una de sus temporadas (las de 1.000+ minutos) con los pesos que tengas, en la escala de Mejores temporadas; cada punto abre esa temporada. En la temporada en curso, cada jugador lleva cuántos puestos ha subido o bajado desde el día anterior, con los pesos por defecto.</dd>
 <dt>Mejores temporadas</dt><dd>La misma fórmula del índice aplicada a un solo año: liga regular (producción, eficiencia, impacto y defensa), los playoffs de ese año, el anillo según su aportación y los premios de esa temporada (MVP, DPOY, All-NBA, All-Star). Cada bloque se compara con todas las temporadas medibles y se pondera con los pesos que tengas puestos. Títulos y premios se pasan a la misma escala que la estadística a partir de su percentil: en un solo año casi todo son ceros, y sin esto un anillo pesaba más que la mejor temporada estadística de la historia. Solo entran temporadas desde 1951-52, cuando empiezan los minutos: antes no se pueden medir ni el impacto ni la defensa.</dd>
@@ -306,6 +315,14 @@ en:{
   lg_attr:'<b>Attribution.</b> The original data keeps its source licenses. If you reuse this index, credit Basketball-Reference.',
   lg_aff:'<b>No affiliation.</b> STATGOAT is not affiliated with or endorsed by the NBA, the NBPA or Basketball-Reference.',
   lg_war:'<b>No warranty.</b> This is a historical analysis under one specific weighting. It is not a prediction, betting advice or settled truth.',
+  pc:{ovr:'SCORE',mean:'average',open:'Open',better:x=>`better than ${x}`,best:'the best of all',tie:x=>`at the lowest value, along with ${x} of players`,tap:'Each dot is a player; the line is the average. Tap a dot to see who it is.',
+    npts:(n,y)=>y?`${mil(n)} players in ${seasonLabel(y)}`:`${mil(n)} players`,
+    hint:'Tap a block to see where he stands against everyone else.',more:'See the calculation and all the stats ▼',less:'Hide the details ▲',
+    note:'Each block from 0 to 99. It is not a percentage or a score out of 100: it is the same standard deviation used in the calculation, on another scale. 50 is the average, each deviation is worth 12.25 points and +4 is 99. Score and rank are the rankings’ ones with your weights. Tap a block to see where he stands against every player and what share he beats.',
+    snote:'Each block from 0 to 99, on the same scale as the player cards: not a percentage but the standard deviation (50 the average, +4 = 99). Score and rank are the Best seasons ones with your weights. Tap a block to compare it with every player that season.',
+    hon:{ring:n=>n===1?'1 ring':n+' rings',fmvp:n=>n+' Finals MVP',mvp:n=>n+' MVP',dpoy:n=>n+' DPOY',ast:n=>n+' All-Star'},
+    shon:{champ:'Champion',fmvp:'Finals MVP',mvp:'MVP',dpoy:'DPOY',as:'All-Star',anba:t=>'All-NBA '+t},
+    seas:n=>n===1?'1 season':n+' seasons'},
   blocks:{PROD:'Production',EFIC:'Efficiency',IMPACTO:'Impact',DEF:'Defense',PLAYOFFS:'Playoffs',TITULOS:'Titles',PREMIOS:'Awards'},
   tips:{PROD:'Points, rebounds, assists, steals and blocks per game, as a z-score within their season',
     EFIC:'Points added by scoring above his league’s True Shooting (efficiency × volume), plus ball security',
@@ -346,7 +363,7 @@ en:{
     aCols:['Year','MVP','All-NBA','All-Star'],aSum:(m,a,s)=>`MVP votes: ${m} (45%) · All-NBA: ${a} (35%) · All-Star: ${s} (20%)`,
     aNone:'No individual awards.',mvpWin:'MVP',tier:['','1st team','2nd team','3rd team'],place:r=>ord(r)},
     strength:'STRENGTH BY BLOCK',
-    strengthNote:n=>`Standard deviations above the average of the ${n} measurable players. 0 = average player in the group · +2 = better than 97.7%.`,
+    strengthNote:n=>`Standard deviations above the average of the ${n} measurable players. 0 = group average · +2 = better than 95% of them (a perfect bell curve would give 97.7%, but the data isn’t one).`,
     partialNote:'<b>Partial data:</b> his era didn’t record some of the model’s metrics, so these blocks rest on fewer indicators.',
     best3:'HIS THREE BEST SEASONS',cols:['YEAR','TEAM','PTS','REB','AST','PER','WS/48','BPM'],
     best3Note:'Ranked by a composite of production, efficiency, impact and defense measured as a z-score within his own year, not by points.'},
@@ -355,7 +372,7 @@ en:{
 <p class="lead">The colors match the icons next to the weights and each player’s bar, so the bar reads directly as the breakdown of his score.</p>
 <h3>THE SEVEN BLOCKS</h3><dl class="gl">${glossBlocks('in the default weighting')}</dl>
 <h3>THE METRICS INSIDE</h3><dl class="gl">
-<dt>z-score</dt><dd>How many standard deviations above or below the average of qualified players <b>from that same season</b> a player is. 0 is an average player of his year; +2 means better than 97.7% of his peers. This is what makes 1962 comparable with ${SMAX}. Capped at ±4.</dd>
+<dt>z-score</dt><dd>How many standard deviations above or below the average of qualified players <b>from that same season</b> a player is. 0 is the average of his year; +2 beats about 96-97% of his peers (a perfect bell curve would give 97.7%; real stats have many players a little below average and a few stars far above). This is what makes 1962 comparable with ${SMAX}. Capped at ±4.</dd>
 <dt>PER</dt><dd>Player Efficiency Rating. Sums up all box-score production per minute in one number, pace-adjusted and calibrated so the league average is always 15. It sees no defense beyond steals and blocks. <b>It doesn’t count towards the score</b>: it is almost production per minute and repeated what Production already measures. It is shown for reference only.</dd>
 <dt>TS%</dt><dd>True Shooting. A shooting percentage that puts threes, twos and free throws on the same scale: <code>PTS / (2 × (FGA + 0.44 × FTA))</code>.</dd>
 <dt>USG%</dt><dd>Share of his team’s plays a player finishes (shot, drawn foul or turnover) while on the floor. It measures how much offense runs through him, not how well he finishes it.</dd>
@@ -382,6 +399,7 @@ en:{
 <dt>Who’s included</dt><dd>The ${n} players with at least one season of 1,000+ minutes. Below that, the model has nothing to measure.</dd>
 </dl>
 <h3>THE VIEWS ON THE SITE</h3><dl class="gl">
+<dt>The card</dt><dd>When you open a player or a season, his card comes first: score and rank with your weights, and each block from 0 to 99. That number is not a percentage or a score out of 100: it is the same standard deviation used in the calculation, on another scale, 50 + 12.25 × deviation. The average sits at 50, +1 at 62, +2 at 75, +3 at 87 and +4 at 99 (below, −1 at 38 and −2 at 25). That way every point on the card weighs the same in the score wherever it is: going from 87 to 99 counts as much as from 50 to 62, even though far fewer players are up there. That is why it doesn’t use percentages, which would give almost every star a 99 and stretch the small differences in the middle. The real percentage appears when you tap the block: +1 beats about 86% of players, +2 95% and +3 99%. It changes nothing in the calculation. Tapping a block opens a dot chart that places him against every player (on a season card, against every player that year): each dot is a player and the dashed line is the average; above it, the share of them he beats. Below it, the button “See the calculation and all the stats” opens every detail.</dd>
 <dt>Where the score comes from</dt><dd>On each player card, every block expands: the seasons that count and their stats, the career calculation (40% best 3, 40% best 7, 20% cumulative), his playoff runs one by one, every ring with its value and his awards year by year. Next to each block, the points it adds to his score with your current weights: the starting point (every block at 0) plus those points makes his score. In Best seasons, the card does the same for a single year: each metric with its value, its z against his league that year, its weight and what it adds; that year’s playoffs with their prediction; the ring by his share of the team’s Win Shares, and that season’s awards.</dd>
 <dt>Evolution and trend</dt><dd>Each player’s card plots the score of every one of his seasons (those with 1,000+ minutes) with your weights, on the Best seasons scale; each point opens that season. In the current season, each player shows how many spots he has moved since the previous day, with the default weights.</dd>
 <dt>Best seasons</dt><dd>The index formula applied to a single year: regular season (production, efficiency, impact and defense), that year’s playoffs, the ring weighted by contribution and that season’s awards (MVP, DPOY, All-NBA, All-Star). Each block is compared with every measurable season and weighted with the weights you have set. Titles and awards are put on the same scale as the stats through their percentile: in a single year almost everything is zero, and without this a ring outweighed the best statistical season ever. Only seasons from 1951-52 on are included, when minutes start being recorded: before that, impact and defense can’t be measured.</dd>
@@ -832,6 +850,9 @@ function bindOnce(){
     e.stopPropagation();
     if(a.dataset.act==='share') share(e);
     else if(a.dataset.act==='close') closeFicha();
+    else if(a.dataset.act==='more') toggleFull(a);
+    else if(a.dataset.act==='dist') toggleDist(a);
+    else if(a.dataset.act==='player') gotoPlayer(a.dataset.id);
     else if(a.dataset.act==='career') gotoPlayer(a.dataset.id);
     else if(a.dataset.act==='season') gotoSeason(a.dataset.id,a.dataset.y);
   });
@@ -1080,6 +1101,9 @@ function sdetail(r,o){
   const yb=!(mode==='year'&&YLOADED===g('y'))&&YRS[g('y')]?`<button type="button" data-act="season" data-id="${g('id')}" data-y="${g('y')}">${T().goYear(seasonLabel(g('y')))} ›</button>`:'';
   return `<tr class="det"><td colspan="4"><div class="dgrid">
     ${fbar([`<button type="button" data-act="career" data-id="${g('id')}">${T().goCareer(g('n'))} ›</button>`, yb])}
+    ${seasonCard(r,o)}
+    ${moreBtn()}
+    <div class="dfull"${FULLD?'':' hidden'}>
     ${sblocks(r,o)}
     <div class="card"><h4>${d.rs}</h4><dl class="kv">
       <dt>${T().posLab}</dt><dd>${T().posOne[g('pos')]||'—'}</dd>
@@ -1090,6 +1114,7 @@ function sdetail(r,o){
       <dt>MVP</dt><dd>${yn(g('mvp'))} <small>(${nf(g('mvps'),2)} ${d.mvpv})</small></dd>
       <dt>DPOY</dt><dd>${yn(g('dpoy'))}</dd><dt>${d.anba}</dt><dd>${g('anba')||'—'}</dd><dt>${d.as}</dt><dd>${yn(g('as'))}</dd>
       <dt>${d.ring}</dt><dd>${yn(g('champ'))}</dd><dt>${d.fmvp}</dt><dd>${yn(g('fmvp'))}</dd></dl></div>
+    </div>
     ${fend()}
   </div></td></tr>`;
 }
@@ -1137,6 +1162,94 @@ const th=v=>v==null?'—':String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g,
 const pf=v=>v==null?'—':(v*100).toFixed(1);
 function contrib(p,k){ const sc=useBonus?97:100; return sc*(W[k]/SCN.tot)*get(p,k)/((SCN.hi-SCN.lo)||1); }
 function blockRank(p,k){ const v=get(p,k); let r=1; for(const q of P) if(get(q,k)>v) r++; return r; }
+/* ---------- carta del jugador y de la temporada ---------- */
+// Valoración 0-99 de un bloque: la misma desviación en otra escala. 50 = la media, 12,25 puntos por desviación, +4 = 99.
+const RATEC=v=>Math.max(0.5,Math.min(99.5,50+12.25*v));          // continua, para el gráfico
+const RATE=v=>v==null||!Number.isFinite(v)?'—':Math.max(1,Math.min(99,Math.round(50+12.25*v)));
+let FULLD=false;                                   // detalle completo de la ficha abierto
+function pcard(o){
+  const {head,att,hon,note,ctx}=o;
+  return `<div class="pcard" style="grid-column:1/-1" data-kind="${ctx.kind}" data-id="${ctx.id}" data-y="${ctx.y||''}" data-n="${head.n.replace(/"/g,'&quot;')}">
+    <div class="pc-top"><div class="pc-ovr"><b>${head.sc}</b><span>${T().pc.ovr}</span><em>#${head.rk}</em></div>
+      <div class="pc-id"><h3>${head.n}</h3>${head.l.map(x=>`<p>${x}</p>`).join('')}</div></div>
+    <div class="pc-att">${att.map(a=>a.r==='—'?`<div class="pa" style="--c:${a.c};--v:0%"><b>—</b><span>${a.l}</span><i></i></div>`
+      :`<button type="button" class="pa" data-act="dist" data-k="${a.k}" aria-expanded="false" style="--c:${a.c};--v:${a.r}%"><b>${a.r}</b><span>${a.l}</span><i></i></button>`).join('')}</div>
+    <div class="pc-dist" hidden></div>
+    ${hon.length?`<div class="pc-hon">${hon.map(h=>`<span>${h}</span>`).join('')}</div>`:''}
+    <p class="pc-note">${note}</p></div>`;
+}
+function playerCard(p,o){
+  const g=k=>get(p,k), t=T(), h=t.pc.hon;
+  const hon=[['ring',g('ring')],['fmvp',g('fmvp')],['mvp',g('mvp')],['dpoy',g('dpoy')],['ast',g('ast')]].filter(x=>x[1]>0).map(x=>h[x[0]](x[1]));
+  const teams=(g('tm')||[]).join(' · ');
+  return pcard({head:{sc:Math.round(o.s),rk:o.rk,n:g('n'),
+      l:[[t.posOne[g('pos')],`${g('y0')}–${g('y1')}`,t.pc.seas(g('sea'))].filter(Boolean).join(' · '), teams+(g('lg')&&g('lg')!=='NBA'?' · '+g('lg'):'')].filter(Boolean)},
+    att:BLOCKS.map(b=>({k:b.k,c:b.c,l:bn(b.k),r:RATE(g(b.k))})), hon, note:t.pc.note, ctx:{kind:'p',id:g('id')}});
+}
+function seasonCard(r,o){
+  const g=k=>sg(r,k), t=T(), h=t.pc.shon;
+  const ex=g('live')?new Set(BLOCKS.map(b=>b.k).filter(k=>!liveKeys().includes(k))):new Set();
+  const hon=[g('champ')&&h.champ, g('fmvp')&&h.fmvp, g('mvp')&&h.mvp, g('dpoy')&&h.dpoy, g('anba')&&h.anba(g('anba')), g('as')&&h.as].filter(Boolean);
+  return pcard({head:{sc:Math.round(o.s),rk:o.rk,n:g('n'),
+      l:[[t.posOne[g('pos')],seasonLabel(g('y'))].filter(Boolean).join(' · '), g('tm')+(g('lg')&&g('lg')!=='NBA'?' · '+g('lg'):'')].filter(Boolean)},
+    att:BLOCKS.map(b=>({k:b.k,c:b.c,l:bn(b.k),r:ex.has(b.k)?'—':RATE(g(b.k))})), hon, note:t.pc.snote, ctx:{kind:'s',id:g('id'),y:g('y')}});
+}
+/* ---------- gráfico de puntos de un bloque: cada punto es un jugador ---------- */
+function toggleDist(btn){
+  const card=btn.closest('.pcard'), box=card.querySelector('.pc-dist'), k=btn.dataset.k;
+  const open=btn.getAttribute('aria-expanded')==='true';
+  card.querySelectorAll('.pa[data-act]').forEach(b=>b.setAttribute('aria-expanded','false'));
+  if(open){ box.hidden=true; box.innerHTML=''; card.dataset.k=''; return; }
+  btn.setAttribute('aria-expanded','true'); box.hidden=false; card.dataset.k=k;
+  const {kind,id,y}=card.dataset;
+  if(kind==='p'){
+    drawDist(card, k, P.map(p=>({id:get(p,'id'),n:get(p,'n'),v:get(p,k)})), id, null);
+  } else {
+    box.innerHTML=`<p class="pnote">${T().card.dx.loading}</p>`;
+    loadYear(+y).then(rows=>{ if(card.dataset.k!==k) return;
+      drawDist(card, k, (rows||[]).map(r=>({id:sg(r,'id'),n:sg(r,'n'),v:sg(r,k)})), id, +y); });
+  }
+}
+const pctTxt=x=>(x>=99&&x<100?x.toFixed(1):String(Math.floor(x))).replace('.',LANG==='es'?',':'.')+' %';
+function drawDist(card,k,pts,id,y){
+  const box=card.querySelector('.pc-dist'), t=T(), b=BLOCKS.find(x=>x.k===k);
+  pts=pts.filter(p=>p.v!=null&&Number.isFinite(p.v));
+  if(!pts.length){ box.innerHTML=`<p class="pnote">${t.evoNone}</p>`; return; }
+  const me=pts.find(p=>p.id===id), mean=pts.reduce((a,p)=>a+RATEC(p.v),0)/pts.length;
+  let pc='';
+  if(me){ const lo=pts.filter(p=>p.v<me.v-1e-9).length, eq=pts.filter(p=>Math.abs(p.v-me.v)<=1e-9).length, n=pts.length;
+    if(lo===n-1&&eq===1) pc=t.pc.best;
+    else if(lo===0&&eq>1) pc=t.pc.tie(pctTxt(100*eq/n));
+    else pc=t.pc.better(pctTxt(100*lo/n)); }
+  const W0=Math.max(260,Math.min(640,box.clientWidth||600)), H0=W0<480?132:146, L=12, R=W0-12, T0=26, B=H0-26;
+  const X=r=>L+(R-L)*r/100, hash=i=>{ let x=Math.sin(i*12.9898+78.233)*43758.5453; return x-Math.floor(x); };
+  const r0=W0<480?2:2.4;
+  const dots=pts.map((p,i)=>p===me?'':`<circle data-i="${i}" cx="${X(RATEC(p.v)).toFixed(1)}" cy="${(T0+10+(B-T0-20)*hash(i)).toFixed(1)}" r="${r0}" fill="${b.c}" fill-opacity=".32"><title>${p.n} · ${RATE(p.v)}</title></circle>`).join('');
+  const ticks=[0,25,50,75,100].map(v=>`<line x1="${X(v)}" x2="${X(v)}" y1="${B}" y2="${B+4}" stroke="currentColor" stroke-opacity=".5"/><text x="${X(v)}" y="${B+16}" text-anchor="middle">${v===100?99:v}</text>`).join('');
+  const mx=X(mean), my=me?X(RATEC(me.v)):0, anchor=my<L+70?'start':my>R-70?'end':'middle';
+  box.innerHTML=`<p class="pd-h"><b style="color:${b.c}">${bn(k)}</b> · ${me?`${card.dataset.n} <b>${RATE(me.v)}</b> · <b>${pc}</b> · `:''}${t.pc.mean} <b>${Math.round(mean)}</b> · ${t.pc.npts(pts.length,y)}</p>
+    <svg class="pd-svg" width="${W0}" height="${H0}" viewBox="0 0 ${W0} ${H0}" role="img" aria-label="${bn(k)}">
+      <line x1="${L}" x2="${R}" y1="${B}" y2="${B}" stroke="currentColor" stroke-opacity=".35"/>${ticks}
+      <line x1="${mx}" x2="${mx}" y1="${T0-4}" y2="${B}" stroke="currentColor" stroke-dasharray="3 3" stroke-opacity=".7"/>
+      <text x="${mx}" y="${T0-8}" text-anchor="middle" class="pd-m">${t.pc.mean}</text>
+      <g>${dots}</g>
+      ${me?`<circle cx="${my}" cy="${(T0+B)/2}" r="7" fill="${b.c}" stroke="#1f1a14" stroke-width="2"/>
+      <text x="${my}" y="${(T0+B)/2-12}" text-anchor="${anchor}" class="pd-me">${card.dataset.n}</text>`:''}
+    </svg>
+    <p class="pd-tap" aria-live="polite">${t.pc.tap}</p>`;
+  box.querySelector('svg').addEventListener('click',e=>{
+    const c=e.target.closest('circle[data-i]'); if(!c) return;
+    const p=pts[+c.dataset.i], tp=box.querySelector('.pd-tap');
+    tp.innerHTML=`${p.n} · <b>${RATE(p.v)}</b> <button type="button" class="pd-go" data-act="${y?'season':'player'}" data-id="${p.id}" data-y="${y||''}">${t.pc.open} ›</button>`;
+  });
+}
+const moreBtn=()=>`<button type="button" class="pc-more" data-act="more" aria-expanded="${FULLD}">${FULLD?T().pc.less:T().pc.more}</button>`;
+function toggleFull(btn){
+  FULLD=!FULLD;
+  const box=btn.closest('.dgrid').querySelector('.dfull');
+  if(box) box.hidden=!FULLD;
+  btn.setAttribute('aria-expanded',FULLD); btn.textContent=FULLD?T().pc.less:T().pc.more;
+}
 function xblocks(p,o){
   const c=T().card, d=c.dx, id=get(p,'id');
   if(OPENX_ID!==id){ OPENX.clear(); OPENX_ID=id; }
@@ -1272,8 +1385,10 @@ function detail(p,o){
 
   return `<tr class="det"><td colspan="4"><div class="dgrid">
     ${fbar([])}
+    <div class="ptop">${playerCard(p,o)}${evo(p)}</div>
+    ${moreBtn()}
+    <div class="dfull"${FULLD?'':' hidden'}>
     ${xblocks(p,o)}
-    ${evo(p)}
 
     <div class="card"><h4>${c.career}</h4><dl class="kv">
       <dt>${c.active}</dt><dd>${g('y0')}–${g('y1')} · ${g('sea')} ${c.seasons}</dd>
@@ -1338,6 +1453,7 @@ function detail(p,o){
       <table class="seas"><thead><tr>${c.cols.map(x=>`<th>${x}</th>`).join('')}</tr></thead>
       <tbody>${seas||'<tr><td colspan="8">—</td></tr>'}</tbody></table>
       <p class="pnote">${c.best3Note} ${T().goSeasons}</p>
+    </div>
     </div>
     ${fend()}
   </div></td></tr>`;

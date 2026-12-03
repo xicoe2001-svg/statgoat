@@ -166,6 +166,10 @@ check(all(k in txt for k in ['id="infobtn"', 'data-ip="how"', 'data-ip="eras"', 
       'información: botón ?, páginas Cómo funciona / Épocas / Fuentes y atribución visible bajo la tabla')
 check(all(k in txt for k in ['function playerCard', 'function seasonCard', 'function drawDist', '.pcard{', 'data-act="more"']),
       'carta: carta de jugador y de temporada, gráfico de puntos por bloque y detalle plegado')
+_rg = read(ROOT / 'cache' / 'rs_games.csv')
+print('  INFO último partido: ' + (f"{len(_rg)} líneas de partido guardadas, la más reciente del {_rg['date'].max()}"
+                                    if not _rg.empty else 'todavía sin partidos (hace falta una lectura anterior)'))
+check("'lgf':" in txt or '"lgf":' in txt, 'último partido: campos exportados a la web')
 cn = (ROOT / 'CNAME').read_text().strip() if (ROOT / 'CNAME').exists() else ''
 check(cn == 'statgoat.org' and 'content="https://statgoat.org/"' in txt,
       'dominio propio: CNAME con statgoat.org y vista previa apuntando a https://statgoat.org/')

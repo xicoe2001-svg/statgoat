@@ -234,6 +234,7 @@ for y, g in TA.groupby('season'):
 for f in YRD.glob('*.json'):
     if f.stem not in yrs:
         f.unlink()
+GAME_K = ['pts', 'fg', 'fga', 'fta', 'ft', 'orb', 'drb', 'stl', 'ast', 'blk', 'pf', 'tov']
 LIVE = json.loads((OUT / 'season_live.json').read_text())
 LIVE['prev_date'] = PREV_DATE
 print(f'por temporada: {len(yrs)} años en yr/ ({ywritten} actualizados)'
@@ -257,8 +258,40 @@ edata = [[r['player_id'], int(r['rank']), r2(r['STATGOAT']),
 xdata = [row(r, rows80) for _, r in E[E.player_id.isin(cross)].iterrows()]
 print('desde 1979-80:', len(edata), 'jugadores |', len(xdata), 'con temporadas antes y después')
 
+# --------------------------------------------------- último partido (temporada en curso)
+# Sale de la diferencia entre dos lecturas diarias de los totales (fetch_bref_extra.py,
+# sección 5). Va con la media de la temporada del jugador para comparar.
+LGF = ['date', 'team', 'opp', 'home', 'tp', 'op', 'mp', 'pts', 'trb', 'ast', 'stl', 'blk', 'drb', 'fg', 'fga',
+       'x3p', 'x3pa', 'ft', 'fta', 'tov', 'pf', 'gs', 'a_mp', 'a_pts', 'a_trb', 'a_ast', 'a_stl', 'a_blk', 'a_drb',
+       'a_tov', 'a_ts', 'a_gs']
+LGM = {}
+_gp, _tp = ROOT / 'cache' / 'rs_games.csv', ROOT / 'cache' / 'rs_current_totals.csv'
+if len(_lv) and _gp.exists() and _tp.exists():
+    _season = int(_lv['season'].iloc[0])
+    _g = pd.read_csv(_gp)
+    _g = _g[_g['season'] == _season].sort_values('date').groupby('player_id').tail(1)
+    _t = pd.read_csv(_tp)
+    _t = _t[_t['season'] == _season].copy()
+    _t['multi'] = _t['team'].astype(str).str.match(r'^(TOT|\dTM)$')
+    _t = _t.sort_values('multi').groupby('player_id').tail(1).set_index('player_id')   # la fila que suma todos sus equipos
+    gsc = lambda r: (r['pts'] + .4 * r['fg'] - .7 * r['fga'] - .4 * (r['fta'] - r['ft']) + .7 * r['orb'] + .3 * r['drb']
+                     + r['stl'] + .7 * r['ast'] + .7 * r['blk'] - .4 * r['pf'] - r['tov'])
+    for _, r in _g.iterrows():
+        a = _t.loc[r['player_id']] if r['player_id'] in _t.index else None
+        n = float(a['g']) if a is not None and a['g'] else 0
+        av = (lambda k: round(float(a[k]) / n, 1)) if n else (lambda k: None)
+        tsa = (float(a['fga']) + .44 * float(a['fta'])) if n else 0
+        LGM[r['player_id']] = [str(r['date']), r['team'], r['opp'], int(r['home']), int(r['team_pts']), int(r['opp_pts']),
+                               *[int(r[k]) for k in ['mp', 'pts', 'trb', 'ast', 'stl', 'blk', 'drb', 'fg', 'fga', 'x3p', 'x3pa',
+                                                     'ft', 'fta', 'tov', 'pf']],
+                               round(float(gsc(r)), 1),
+                               *[av(k) for k in ['mp', 'pts', 'trb', 'ast', 'stl', 'blk', 'drb', 'tov']],
+                               (round(float(a['pts']) / (2 * tsa) * 100, 1) if tsa else None),
+                               (round(float(gsc({k: float(a[k]) for k in a.index if k in GAME_K})) / n, 1) if n else None)]
+    print('último partido:', len(LGM), 'jugadores, el más reciente del', max((v[0] for v in LGM.values()), default='—'))
+
 payload = {'f': FIELDS, 'd': data, 'sf': SFIELDS, 'sd': sdata, 'smin': SMIN, 'sn': int(len(T)),
-           'yrs': yrs, 'ylive': LIVE, 'tms': tms, 'tfr': TFR,
+           'yrs': yrs, 'ylive': LIVE, 'tms': tms, 'tfr': TFR, 'lgf': LGF, 'lgm': LGM,
            'e': {'y0': ERA0, 'f': EF, 'd': edata, 'x': xdata, 'sn': int((T['season'] >= ERA0).sum())}}
 raw = json.dumps(payload, ensure_ascii=False, separators=(',', ':'))
 open(OUT / 'all.min.json', 'w').write(raw)

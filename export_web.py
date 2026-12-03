@@ -263,7 +263,7 @@ print('desde 1979-80:', len(edata), 'jugadores |', len(xdata), 'con temporadas a
 # sección 5). Va con la media de la temporada del jugador para comparar.
 LGF = ['date', 'team', 'opp', 'home', 'tp', 'op', 'mp', 'pts', 'trb', 'ast', 'stl', 'blk', 'drb', 'fg', 'fga',
        'x3p', 'x3pa', 'ft', 'fta', 'tov', 'pf', 'gs', 'a_mp', 'a_pts', 'a_trb', 'a_ast', 'a_stl', 'a_blk', 'a_drb',
-       'a_tov', 'a_ts', 'a_gs', 'pm', 'bpm', 'a_bpm']
+       'a_tov', 'a_ts', 'a_gs', 'pm', 'bpm', 'a_bpm', 'pd', 'popp', 'phome']
 LGM = {}
 _gp, _tp = ROOT / 'cache' / 'rs_games.csv', ROOT / 'cache' / 'rs_current_totals.csv'
 if len(_lv) and _gp.exists() and _tp.exists():
@@ -280,6 +280,22 @@ if len(_lv) and _gp.exists() and _tp.exists():
     _adv['multi'] = _adv['team'].astype(str).str.match(r'^(TOT|\dTM)$')
     _abpm = _adv.sort_values('multi').groupby('player_id').tail(1).set_index('player_id')['bpm']
     _f = lambda x, d=1: None if pd.isna(x) else round(float(x), d)
+    # Partido más reciente de cada equipo ya jugado, y si su ficha está leída: si un
+    # equipo ha jugado después del último partido guardado de un jugador y esa ficha
+    # aún no está, la web avisa de que falta (en vez de presentar el anterior como el último).
+    from zoneinfo import ZoneInfo
+    _today = datetime.now(timezone.utc).astimezone(ZoneInfo('America/New_York')).date().isoformat()
+    _sp = ROOT / 'cache' / 'schedule_current.csv'
+    _done = set(json.loads((ROOT / 'cache' / 'fetch_log.json').read_text()).get('box_done', [])) \
+        if (ROOT / 'cache' / 'fetch_log.json').exists() else set()
+    _tl = {}
+    if _sp.exists():
+        for _, gm in pd.read_csv(_sp).sort_values('date').iterrows():
+            if str(gm['date']) >= _today:
+                continue
+            ok = f"{gm['date']}|{gm['home']}" in _done or not pd.isna(gm['h_pts'])
+            for tm, opp, hm in [(gm['home'], gm['visitor'], 1), (gm['visitor'], gm['home'], 0)]:
+                _tl[tm] = (str(gm['date']), opp, hm, ok)
     gsc = lambda r: (r['pts'] + .4 * r['fg'] - .7 * r['fga'] - .4 * (r['fta'] - r['ft']) + .7 * r['orb'] + .3 * r['drb']
                      + r['stl'] + .7 * r['ast'] + .7 * r['blk'] - .4 * r['pf'] - r['tov'])
     for _, r in _g.iterrows():
@@ -295,7 +311,9 @@ if len(_lv) and _gp.exists() and _tp.exists():
                                (round(float(a['pts']) / (2 * tsa) * 100, 1) if tsa else None),
                                (round(float(gsc({k: float(a[k]) for k in a.index if k in GAME_K})) / n, 1) if n else None),
                                (_f(r['pm'], 0) if 'pm' in r else None), (_f(r['bpm']) if 'bpm' in r else None),
-                               _f(_abpm.get(r['player_id']))]
+                               _f(_abpm.get(r['player_id'])),
+                               *((lambda t: [t[0], t[1], t[2]] if t and t[0] > str(r['date']) and not t[3] else [None, None, None])
+                                 (_tl.get(r['team'])))]
     print('último partido:', len(LGM), 'jugadores, el más reciente del', max((v[0] for v in LGM.values()), default='—'))
 
 payload = {'f': FIELDS, 'd': data, 'sf': SFIELDS, 'sd': sdata, 'smin': SMIN, 'sn': int(len(T)),

@@ -249,6 +249,15 @@ td.bar{width:38%;min-width:130px}
 .pc-hon{display:flex;flex-wrap:wrap;gap:6px;padding:0 14px 12px}
 .pc-hon span{font-family:Archivo;font-size:11px;font-weight:600;letter-spacing:.02em;border:1px solid var(--ink);padding:3px 8px;background:var(--line)}
 .pc-note{font-size:12px;line-height:1.4;color:var(--ink-soft);margin:0;padding:0 14px 12px}
+.lgame{max-width:560px}
+.lg-head{margin:0 0 10px;font-size:14px}
+.lg-head i,.lg-r i{font-style:normal;font-size:12px;color:var(--ink-soft)}
+.lgame .up{color:#2F6B3A}.lgame .dn{color:#A3402A}
+.lg-r{display:grid;grid-template-columns:96px 1fr;gap:8px;align-items:baseline;padding:6px 0;border-top:1px solid var(--grain)}
+.lg-r>b{font-family:Archivo;font-size:10.5px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--c)}
+.lg-r>div{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px}
+.lg-r>div span{white-space:nowrap}
+@media(max-width:640px){.lg-r{grid-template-columns:1fr;gap:3px}}
 .pc-more{grid-column:1/-1;justify-self:start;font-size:12.5px;padding:8px 14px}
 .dfull{display:contents}
 .dfull[hidden]{display:none}

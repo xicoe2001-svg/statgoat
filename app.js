@@ -15,6 +15,7 @@ const P80=(()=>{ if(!ERA) return null;
 let era=false, P=PALL;
 // Por franquicia: cada paso de un jugador por un equipo, con solo lo hecho allí (tm/<código>.json)
 const TMS=RAW.tms||{}, TFRM=RAW.tfr||{}, TC=new Map();
+const LGF=RAW.lgf||[], LGM=RAW.lgm||{}, LGI=Object.fromEntries(LGF.map((k,i)=>[k,i]));   // último partido de la temporada en curso
 let TEAM='', PT=null;
 let INFO=null, infoPushed=false;            // página de información abierta (how/eras/src)
 const loadTeam=fr=>{ if(!TC.has(fr)) TC.set(fr, fetch(`tm/${fr}.json`).then(r=>r.ok?r.json():null).then(j=>j?j.d:null).catch(()=>null)); return TC.get(fr); };
@@ -150,6 +151,11 @@ es:{
     pct:'PORCENTAJES EN PISTA',stlP:'ROBO %',blkP:'TAPÓN %',drbP:'REB. DEF. %',orbP:'REB. OF. %',astP:'ASIST. %',
     totals:'TOTALES DE CARRERA',honors:'PALMARÉS',rings:'ANILLOS',asBest:'como mejor de su equipo',
     mvpShare:'en cuota de votos acumulada',anbaScale:'1º=5 · 2º=3 · 3º=1,5',adefScale:'1º=3 · 2º=1,5',
+  lg:{title:'ÚLTIMO PARTIDO',home:'en casa',away:'fuera',vs:'vs',at:'en',w:'G',l:'P',min:'min',
+    rows:{PROD:'Producción',EFIC:'Eficiencia',DEF:'Defensa',GS:'Valoración'},
+    u:{pts:'pts',trb:'reb',ast:'ast',stl:'rob',blk:'tap',drb:'reb def',tov:'pérd.',fg:'TC',x3p:'T3',ft:'TL',ts:'TS'},
+    gs:'Game Score',
+    note:'Al lado de cada número, en pequeño, su media de la temporada: ▲ si ha hecho más, ▼ si ha hecho menos (en pérdidas, ▲ es que ha perdido menos balones). Sale de comparar los totales de Basketball-Reference de un día con los del anterior. Impacto no aparece porque no hay BPM ni Win Shares de un solo partido. No cuenta en la nota.'},
   dx:{title:'DE DÓNDE SALE LA NOTA',hint:'Toca un bloque para ver de dónde sale. A la derecha, los puntos que aporta con tus pesos.',
     base:'Punto de partida (todos los bloques en 0, la media del índice)',bonus:'Bonus por totales',total:'Nota con tus pesos',
     rankIn:(r,n)=>`n.º ${r} de ${n} en este bloque`,loading:'Cargando…',fail:'No se ha podido cargar el detalle.',
@@ -203,6 +209,7 @@ es:{
 <dt>Quién entra</dt><dd>Los ${n} jugadores con al menos una temporada de 1.000+ minutos. Por debajo de eso el modelo no tiene nada que medir.</dd>
 </dl>
 <h3>LAS VISTAS DE LA WEB</h3><dl class="gl">
+<dt>Último partido</dt><dd>En la ficha de los jugadores de la temporada en curso sale su último partido: fecha, rival, resultado, minutos y sus números agrupados por bloque (Producción, Eficiencia y Defensa), cada uno junto a su media de la temporada, más el Game Score, una valoración clásica de un solo partido. Se calcula comparando los totales de Basketball-Reference de un día con los de la lectura anterior: si un jugador ha sumado un partido, la diferencia es su línea de ese partido; la fecha, el rival y el resultado salen del calendario de la liga. Si un día no se actualiza y un jugador suma dos partidos de golpe, esos dos no se muestran y se espera al siguiente. Impacto no aparece porque no hay BPM ni Win Shares de un solo partido. No cuenta en la nota.</dd>
 <dt>La carta</dt><dd>Al abrir un jugador o una temporada sale primero su carta: la nota y el puesto con tus pesos, y cada bloque de 0 a 99. Esa cifra no es un porcentaje ni una nota sobre 100: es la misma desviación del cálculo en otra escala, 50 + 10,9 × desviación. La media queda en 50, +1 en 61, +2 en 72, +3 en 83, +4 en 94 y +4,5 en 99 (por debajo, −1 en 39 y −2 en 28). Ningún bloque ha pasado nunca de +4,5, así que nadie queda cortado en 99: solo el mejor de la historia en cada bloque se acerca. Cada punto de la carta pesa lo mismo en la nota, esté donde esté: subir de 83 a 94 cuenta igual que de 50 a 61, aunque arriba haya muchos menos jugadores. La carta lleva el número entero; al tocar el bloque sale con un decimal. Por eso no se usa el porcentaje, que daría 99 a casi todas las estrellas y estiraría las diferencias pequeñas de la zona media. El porcentaje real sale al tocar el bloque: +1 supera a un 86 % de los jugadores, +2 a un 95 % y +3 a un 99 %. No cambia nada del cálculo. Al tocar un bloque, un gráfico de puntos lo sitúa frente a todos los jugadores (en la carta de una temporada, frente a todos los jugadores de ese año): cada punto es un jugador y la línea discontinua es la media; encima, a qué porcentaje de ellos supera. Debajo, el botón «Ver el cálculo y todas las estadísticas» abre todo el detalle.</dd>
 <dt>De dónde sale la nota</dt><dd>En la ficha de cada jugador, cada bloque se despliega: las temporadas que cuentan y sus estadísticas, el cálculo de carrera (40 % mejores 3, 40 % mejores 7, 20 % acumulado), sus playoffs eliminatoria a eliminatoria, cada anillo con su valor y los premios año a año. A la derecha de cada bloque, los puntos que aporta a su nota con los pesos que tengas puestos: el punto de partida (todos los bloques en 0) más esos aportes da su nota. En Mejores temporadas, la ficha hace lo mismo con un solo año: cada métrica con su valor, su z frente a su liga ese año, su peso y lo que aporta; los playoffs de ese año con su previsión; el anillo según su parte de las Win Shares del equipo, y los premios de esa temporada.</dd>
 <dt>Evolución y tendencia</dt><dd>La ficha de cada jugador dibuja la nota de cada una de sus temporadas (las de 1.000+ minutos) con los pesos que tengas, en la escala de Mejores temporadas; cada punto abre esa temporada. En la temporada en curso, cada jugador lleva cuántos puestos ha subido o bajado desde el día anterior, con los pesos por defecto.</dd>
@@ -346,6 +353,11 @@ en:{
     pct:'ON-COURT PERCENTAGES',stlP:'STEAL %',blkP:'BLOCK %',drbP:'DEF. REB. %',orbP:'OFF. REB. %',astP:'ASSIST %',
     totals:'CAREER TOTALS',honors:'HONORS',rings:'RINGS',asBest:'as his team’s best player',
     mvpShare:'cumulative vote share',anbaScale:'1st=5 · 2nd=3 · 3rd=1.5',adefScale:'1st=3 · 2nd=1.5',
+  lg:{title:'LAST GAME',home:'home',away:'away',vs:'vs',at:'at',w:'W',l:'L',min:'min',
+    rows:{PROD:'Production',EFIC:'Efficiency',DEF:'Defense',GS:'Rating'},
+    u:{pts:'pts',trb:'reb',ast:'ast',stl:'stl',blk:'blk',drb:'def reb',tov:'tov',fg:'FG',x3p:'3P',ft:'FT',ts:'TS'},
+    gs:'Game Score',
+    note:'Next to each number, in small type, his season average: ▲ if he did more, ▼ if he did less (for turnovers, ▲ means fewer). It comes from comparing Basketball-Reference totals from one day with the previous one. Impact is missing because there is no BPM or Win Shares for a single game. It doesn’t count towards the score.'},
   dx:{title:'WHERE THE SCORE COMES FROM',hint:'Tap a block to see where it comes from. On the right, the points it adds with your weights.',
     base:'Starting point (every block at 0, the index average)',bonus:'Totals bonus',total:'Score with your weights',
     rankIn:(r,n)=>`#${r} of ${n} in this block`,loading:'Loading…',fail:'Couldn’t load the detail.',
@@ -399,6 +411,7 @@ en:{
 <dt>Who’s included</dt><dd>The ${n} players with at least one season of 1,000+ minutes. Below that, the model has nothing to measure.</dd>
 </dl>
 <h3>THE VIEWS ON THE SITE</h3><dl class="gl">
+<dt>Last game</dt><dd>The card of every current-season player shows his last game: date, opponent, result, minutes and his numbers grouped by block (Production, Efficiency and Defense), each next to his season average, plus the Game Score, a classic single-game rating. It is worked out by comparing Basketball-Reference totals from one day with the previous reading: if a player has added one game, the difference is his line for that game; date, opponent and result come from the league schedule. If one day is missed and a player adds two games at once, those two are not shown and it waits for the next one. Impact is missing because there is no BPM or Win Shares for a single game. It doesn’t count towards the score.</dd>
 <dt>The card</dt><dd>When you open a player or a season, his card comes first: score and rank with your weights, and each block from 0 to 99. That number is not a percentage or a score out of 100: it is the same standard deviation used in the calculation, on another scale, 50 + 10.9 × deviation. The average sits at 50, +1 at 61, +2 at 72, +3 at 83, +4 at 94 and +4.5 at 99 (below, −1 at 39 and −2 at 28). No block has ever gone beyond +4.5, so nobody gets cut off at 99: only the best in history in each block gets close. Every point on the card weighs the same in the score wherever it is: going from 83 to 94 counts as much as from 50 to 61, even though far fewer players are up there. The card shows whole numbers; tapping the block shows one decimal. That is why it doesn’t use percentages, which would give almost every star a 99 and stretch the small differences in the middle. The real percentage appears when you tap the block: +1 beats about 86% of players, +2 95% and +3 99%. It changes nothing in the calculation. Tapping a block opens a dot chart that places him against every player (on a season card, against every player that year): each dot is a player and the dashed line is the average; above it, the share of them he beats. Below it, the button “See the calculation and all the stats” opens every detail.</dd>
 <dt>Where the score comes from</dt><dd>On each player card, every block expands: the seasons that count and their stats, the career calculation (40% best 3, 40% best 7, 20% cumulative), his playoff runs one by one, every ring with its value and his awards year by year. Next to each block, the points it adds to his score with your current weights: the starting point (every block at 0) plus those points makes his score. In Best seasons, the card does the same for a single year: each metric with its value, its z against his league that year, its weight and what it adds; that year’s playoffs with their prediction; the ring by his share of the team’s Win Shares, and that season’s awards.</dd>
 <dt>Evolution and trend</dt><dd>Each player’s card plots the score of every one of his seasons (those with 1,000+ minutes) with your weights, on the Best seasons scale; each point opens that season. In the current season, each player shows how many spots he has moved since the previous day, with the default weights.</dd>
@@ -1102,6 +1115,7 @@ function sdetail(r,o){
   return `<tr class="det"><td colspan="4"><div class="dgrid">
     ${fbar([`<button type="button" data-act="career" data-id="${g('id')}">${T().goCareer(g('n'))} ›</button>`, yb])}
     ${seasonCard(r,o)}
+    ${g('live')?lastGame(g('id')):''}
     ${moreBtn()}
     <div class="dfull"${FULLD?'':' hidden'}>
     ${sblocks(r,o)}
@@ -1246,6 +1260,24 @@ function drawDist(card,k,pts,id,y){
     tp.innerHTML=`${p.n} · <b>${RATE1(p.v)}</b> <button type="button" class="pd-go" data-act="${y?'season':'player'}" data-id="${p.id}" data-y="${y||''}">${t.pc.open} ›</button>`;
   });
 }
+/* ---------- último partido (temporada en curso) ---------- */
+function lastGame(pid){
+  const v=LGM[pid]; if(!v) return '';
+  const g=k=>v[LGI[k]], t=T().card.lg, dec=x=>x==null?'—':String(x).replace('.',LANG==='es'?',':'.');
+  const d=new Date(g('date')+'T12:00:00Z').toLocaleDateString(LANG==='es'?'es-ES':'en-US',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'});
+  const won=g('tp')>g('op'), col=k=>(BLOCKS.find(b=>b.k===k)||{}).c||'var(--ink)';
+  const cmp=(x,a,inv,suf='')=>a==null?'':`<i class="${(inv?x<a:x>a)?'up':(inv?x>a:x<a)?'dn':''}">${(inv?x<a:x>a)?'▲':(inv?x>a:x<a)?'▼':'='} ${dec(a)}${suf}</i>`;
+  const st=(k,a,inv)=>`<span>${g(k)} ${t.u[k]} ${cmp(g(k),g(a),inv)}</span>`;
+  const sh=(m,a,lab)=>`<span>${lab} ${m}/${a}</span>`;
+  const tsa=g('fga')+.44*g('fta'), ts=tsa?Math.round(g('pts')/(2*tsa)*1000)/10:null;
+  return `<div class="card lgame" style="grid-column:1/-1"><h4>${t.title}</h4>
+    <p class="lg-head"><b>${d}</b> · ${g('home')?t.vs:t.at} ${g('opp')} (${g('home')?t.home:t.away}) · <b class="${won?'up':'dn'}">${won?t.w:t.l} ${g('tp')}-${g('op')}</b> · ${g('mp')} ${t.min} ${cmp(g('mp'),g('a_mp'))}</p>
+    <div class="lg-r"><b style="--c:${col('PROD')}">${t.rows.PROD}</b><div>${st('pts','a_pts')}${st('trb','a_trb')}${st('ast','a_ast')}${st('stl','a_stl')}${st('blk','a_blk')}</div></div>
+    <div class="lg-r"><b style="--c:${col('EFIC')}">${t.rows.EFIC}</b><div><span>${t.u.ts} ${ts==null?'—':dec(ts)+' %'} ${ts==null?'':cmp(ts,g('a_ts'),false,' %')}</span>${sh(g('fg'),g('fga'),t.u.fg)}${sh(g('x3p'),g('x3pa'),t.u.x3p)}${sh(g('ft'),g('fta'),t.u.ft)}${st('tov','a_tov',true)}</div></div>
+    <div class="lg-r"><b style="--c:${col('DEF')}">${t.rows.DEF}</b><div>${st('stl','a_stl')}${st('blk','a_blk')}${st('drb','a_drb')}</div></div>
+    <div class="lg-r"><b style="--c:var(--ink)">${t.rows.GS}</b><div><span>${t.gs} ${dec(g('gs'))} ${cmp(g('gs'),g('a_gs'))}</span></div></div>
+    <p class="pnote">${t.note}</p></div>`;
+}
 const moreBtn=()=>`<button type="button" class="pc-more" data-act="more" aria-expanded="${FULLD}">${FULLD?T().pc.less:T().pc.more}</button>`;
 function toggleFull(btn){
   FULLD=!FULLD;
@@ -1389,6 +1421,7 @@ function detail(p,o){
   return `<tr class="det"><td colspan="4"><div class="dgrid">
     ${fbar([])}
     <div class="ptop">${playerCard(p,o)}${evo(p)}</div>
+    ${lastGame(get(p,"id"))}
     ${moreBtn()}
     <div class="dfull"${FULLD?'':' hidden'}>
     ${xblocks(p,o)}

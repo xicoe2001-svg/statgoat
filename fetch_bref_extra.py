@@ -10,8 +10,12 @@ Descarga de Basketball-Reference, respetando su límite de velocidad:
   3. Votaciones de premios y equipos All-NBA / All-Defensive / All-Rookie de las
      temporadas que el volcado todavía no incluye.
   4. Liga regular de la temporada en curso (totales y avanzadas): el volcado va
-     con semanas de retraso, así que se lee cada lunes y el pipeline la usa en
+     con semanas de retraso, así que se lee cada día y el pipeline la usa en
      lugar de la del volcado cuando trae más partidos.
+  5. Último partido de cada jugador de la temporada en curso: la diferencia entre
+     los totales de hoy y los de la lectura anterior. Si un jugador suma un
+     partido, esa diferencia es su línea de ese partido; el rival, la fecha y el
+     resultado salen del calendario del mes (una página más al día).
 
 Si Basketball-Reference bloquea o falla, se conserva lo que ya hay en cache/ y
 verify_build.py decide si los datos siguen siendo lo bastante recientes.
@@ -24,7 +28,8 @@ import sys
 import time
 import urllib.error
 import urllib.request
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 from pathlib import Path
 
 import pandas as pd
@@ -48,6 +53,14 @@ EOS_EXTRA = CACHE / 'eos_extra.csv'
 POW_PATH = CACHE / 'pow.csv'               # Jugador de la semana, todas las temporadas
 RS_TOT = CACHE / 'rs_current_totals.csv'
 RS_ADV = CACHE / 'rs_current_advanced.csv'
+RS_GAMES = CACHE / 'rs_games.csv'          # partidos de la temporada en curso, jugador a jugador
+SCHED = CACHE / 'schedule_current.csv'     # calendario y resultados de la temporada en curso
+ET = ZoneInfo('America/New_York')
+MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august',
+          'september', 'october', 'november', 'december']
+GAME_COLS = ['mp', 'fg', 'fga', 'x3p', 'x3pa', 'ft', 'fta', 'orb', 'drb', 'trb', 'ast', 'stl', 'blk',
+             'tov', 'pf', 'pts']
+MULTI = re.compile(r'^(TOT|\dTM)$')       # filas que suman varios equipos
 CHAMPS = ROOT / 'champions.csv'
 FMVP = ROOT / 'finals_mvp.csv'
 
@@ -300,6 +313,104 @@ def parse_pow(raw):
     return rows
 
 
+
+# ------------------------------------------------------------------ último partido
+def parse_schedule(raw):
+    """Calendario del mes: fecha, hora (ET), visitante, local y puntos."""
+    _, tbls = tables(raw)
+    t = next((x['el'] for x in tbls if x['id'] == 'schedule'), None)
+    out = []
+    if t is None:
+        return out
+    for tr in t.iter('tr'):
+        cells = {c.get('data-stat'): c for c in tr if c.get('data-stat')}
+        d = cells.get('date_game')
+        m = re.match(r'(\d{8})0([A-Z]{3})', (d.get('csk') or '') if d is not None else '')
+        if not m:
+            a = tr.find('.//td[@data-stat="box_score_text"]//a')
+            m = re.search(r'/boxscores/(\d{8})0([A-Z]{3})', a.get('href', '')) if a is not None else None
+        def abbr(k):
+            c = cells.get(k)
+            a = c.find('.//a') if c is not None else None
+            mm = TEAM.search(a.get('href', '')) if a is not None else None
+            return mm.group(1) if mm else None
+        def pts(k):
+            c = cells.get(k)
+            txt = c.text_content().strip() if c is not None else ''
+            return int(txt) if txt.isdigit() else None
+        vis, home = abbr('visitor_team_name'), abbr('home_team_name')
+        if not (m and vis and home):
+            continue
+        ds = m.group(1)
+        st = cells['game_start_time'].text_content().strip() if 'game_start_time' in cells else ''
+        out.append({'date': f'{ds[:4]}-{ds[4:6]}-{ds[6:]}', 'start': st, 'visitor': vis, 'home': home,
+                    'v_pts': pts('visitor_pts'), 'h_pts': pts('home_pts')})
+    return out
+
+
+def game_start_utc(g):
+    h, mi = 19, 30
+    m = re.match(r'(\d{1,2}):(\d{2})\s*([ap])', str(g.get('start') or ''))
+    if m:
+        h = int(m.group(1)) % 12 + (12 if m.group(3) == 'p' else 0)
+        mi = int(m.group(2))
+    y, mo, d = map(int, str(g['date']).split('-'))
+    return datetime(y, mo, d, h, mi, tzinfo=ET).astimezone(timezone.utc)
+
+
+def num0(x):
+    try:
+        x = float(x)
+        return 0.0 if x != x else x
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def game_deltas(old_cur, new_rows):
+    """Jugadores que han sumado exactamente un partido con un equipo desde la
+    lectura anterior: la diferencia de sus totales es la línea de ese partido."""
+    prev = {(r['player_id'], r['team']): r for r in old_cur.to_dict('records')}
+    out = []
+    for r in new_rows:
+        team = str(r.get('team') or '')
+        if not team or MULTI.match(team):
+            continue
+        p = prev.get((r['player_id'], team), {})
+        if num0(r.get('g')) - num0(p.get('g')) != 1:
+            continue
+        out.append({'player_id': r['player_id'], 'player': r.get('player'), 'team': team,
+                    **{k: num0(r.get(k)) - num0(p.get(k)) for k in GAME_COLS}})
+    return out
+
+
+def assign_games(deltas, sched, old_done, t0, season):
+    """Pone fecha, rival y resultado a cada línea. Basketball-Reference actualiza los
+    totales y el calendario en la misma tanda (a veces con un día de retraso), así
+    que el partido de cada línea es el partido de su equipo que el calendario da por
+    terminado ahora y no daba por terminado en la lectura anterior. Si un equipo
+    tiene dos partidos nuevos y el jugador solo jugó uno, no se sabe cuál: se descarta."""
+    done = [g for g in sched if g['v_pts'] is not None and g['h_pts'] is not None]
+    if old_done is None:          # primera vez: los terminados desde el día antes de la lectura anterior
+        cut = (t0 - timedelta(hours=24)).astimezone(ET).date().isoformat()
+        new = [g for g in done if g['date'] >= cut]
+    else:
+        new = [g for g in done if (g['date'], g['home']) not in old_done]
+    by_team = {}
+    for g in new:
+        for tm in (g['visitor'], g['home']):
+            by_team.setdefault(tm, []).append(g)
+    out = []
+    for d in deltas:
+        c = by_team.get(d['team'], [])
+        if len(c) != 1:
+            continue
+        g = c[0]
+        home = d['team'] == g['home']
+        out.append({'season': season, 'date': g['date'], **d,
+                    'opp': g['visitor'] if home else g['home'], 'home': int(home),
+                    'team_pts': g['h_pts'] if home else g['v_pts'], 'opp_pts': g['v_pts'] if home else g['h_pts']})
+    return out
+
 # ------------------------------------------------------------------ caché
 def load(path):
     return pd.read_csv(path) if path.exists() and path.stat().st_size > 0 else pd.DataFrame()
@@ -319,6 +430,50 @@ def upsert(path, new_rows, keys):
     return out
 
 
+
+def last_games(cli, mark, season, old_tot, rows, prev_log, now):
+    """Sección 5: líneas de partido nuevas desde la lectura anterior."""
+    if old_tot.empty or prev_log.get('season') != season or not prev_log.get('at'):
+        print('  último partido: falta una lectura anterior de esta temporada, se empieza mañana')
+        return
+    t0 = datetime.fromisoformat(prev_log['at'])
+    old_cur = old_tot[old_tot['season'] == season]
+    deltas = game_deltas(old_cur, rows)
+    # calendario de los meses que cubre la ventana (normalmente uno)
+    d0, d1 = (t0 - timedelta(hours=36)).astimezone(ET).date(), now.astimezone(ET).date()
+    months, d = [], d0.replace(day=1)
+    while d <= d1:
+        months.append((d.year, d.month))
+        d = (d.replace(day=28) + timedelta(days=4)).replace(day=1)
+    sched = []
+    for y, mo in months:
+        key = f'leagues/NBA_{season}_games-{MONTHS[mo - 1]}'
+        raw = cli.get(f'/{key}.html')
+        if raw is None:
+            mark(key, 'missing'); continue
+        got = parse_schedule(raw)
+        mark(key, 'ok' if got else 'parse_error', len(got))
+        sched += got
+    old_sc = load(SCHED)
+    old_done = None
+    if not old_sc.empty:
+        od = old_sc[old_sc['v_pts'].notna() & old_sc['h_pts'].notna()]
+        old_done = set(zip(od['date'].astype(str), od['home'].astype(str)))
+    if sched:
+        sc = pd.DataFrame(sched)
+        sc = pd.concat([old_sc, sc], ignore_index=True) if not old_sc.empty else sc
+        sc.drop_duplicates(['date', 'home'], keep='last').sort_values(['date', 'home']).to_csv(SCHED, index=False)
+    games = assign_games(deltas, sched, old_done, t0, season)
+    if games:
+        g = pd.DataFrame(games)
+        old_g = load(RS_GAMES)
+        g = pd.concat([old_g, g], ignore_index=True) if not old_g.empty else g
+        g.drop_duplicates(['season', 'date', 'player_id', 'team'], keep='last') \
+         .sort_values(['season', 'date', 'player_id']).to_csv(RS_GAMES, index=False)
+    print(f'  último partido: {len(deltas)} líneas nuevas desde {prev_log["at"]}, {len(sched)} partidos '
+          f'en el calendario, {len(games)} con rival y fecha')
+
+
 def main():
     log = json.loads(LOG_PATH.read_text()) if LOG_PATH.exists() else {}
     log.setdefault('pages', {})
@@ -336,6 +491,8 @@ def main():
         # -------------------------------------------- 0. liga regular en curso
         today = datetime.now(timezone.utc)
         cur = today.year + 1 if today.month >= 9 else today.year
+        prev_log = dict(log.get('rs_current') or {})
+        old_tot = load(RS_TOT)
         for season in sorted({smax, cur}):
             for kind, colmap, need, path in [
                     ('totals', TOT_COLS, {'Player', 'G', 'PTS'}, RS_TOT),
@@ -351,6 +508,11 @@ def main():
                     continue
                 for r in rows:
                     r['season'], r['lg'] = season, 'NBA'
+                if kind == 'totals' and season == cur:
+                    try:
+                        last_games(cli, mark, season, old_tot, rows, prev_log, today)
+                    except Exception as e:                      # nunca tumba la lectura diaria
+                        print(f'  AVISO último partido: {type(e).__name__}: {e}')
                 upsert(path, rows, ['season', 'lg'])
                 mark(key, 'ok', len(rows)); stats['ok'] += 1
                 if kind == 'totals':

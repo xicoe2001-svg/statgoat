@@ -12,7 +12,7 @@ import numpy as np
 import pandas as pd
 from pathlib import Path
 
-from statgoat_pipeline import ts_added, careers
+from statgoat_pipeline import ts_added, careers, def_group_z
 from franchises import franchise
 
 ROOT = Path(__file__).resolve().parent
@@ -119,7 +119,7 @@ def palmares_scale(v, ref, base=None):
     return np.quantile(ref, pct.values)
 
 
-def playoff_seasons():
+def playoff_seasons(s=None):
     tot, adv = read(CACHE / 'playoffs_totals.csv'), read(CACHE / 'playoffs_advanced.csv')
     if tot.empty:
         raise SystemExit('ABORTA: no hay estadísticas de playoffs en cache/. Ejecuta antes fetch_bref_extra.py')
@@ -148,6 +148,10 @@ def playoff_seasons():
     zc = ['pts_pg', 'trb_pg', 'ast_pg', 'stl_pg', 'blk_pg', 'ts', 'tsa', 'tov_neg', 'per', 'ws_48', 'bpm',
           'dbpm', 'dws_48', 'stl_percent', 'blk_percent', 'drb_percent']
     ps = pd.concat([ps, season_z(ps, [c for c in zc if c in ps], qual)], axis=1)
+    if s is not None:      # defensa por posición: la de su temporada regular ese año
+        k = ['season', 'lg', 'player_id']
+        ps = ps.merge(s[k + ['pos']].drop_duplicates(k), on=k, how='left') if 'pos' not in ps else ps
+        ps = def_group_z(ps.reset_index(drop=True), ps.reset_index(drop=True), qual.reset_index(drop=True))
     for d, w in PO_SUBDIMS.items():
         ps['PO_' + d] = wmean(ps, {k: v for k, v in w.items() if k in ps})
     ps['PO_SEASON'] = wmean(ps, {'PO_' + k: v for k, v in PO_DIM_W.items()})
@@ -592,7 +596,7 @@ def main():
     pd.to_pickle({'aw': aw, 'eos': eos, 'astar': astar, 'fmv': fmv}, OUT / 'awards_src.pkl')  # para la ficha
 
     # ------------------------------------------------------------ PLAYOFFS
-    ps = playoff_seasons()
+    ps = playoff_seasons(s)
     ps.to_pickle(OUT / 'playoff_seasons.pkl')
     print(f'  playoffs: {len(ps)} temporadas de jugador, {ps[["season", "lg"]].drop_duplicates().shape[0]} ediciones, '
           f'hasta {int(ps.season.max())}')

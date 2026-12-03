@@ -383,19 +383,25 @@ def game_deltas(old_cur, new_rows):
     return out
 
 
-def assign_games(deltas, sched, t0, t1, season):
-    """Pone fecha, rival y resultado a cada línea: el único partido terminado de
-    su equipo entre las dos lecturas (con 3 h de margen por si Basketball-Reference
-    tardó en actualizar). Si hay dos posibles, se queda con el posterior a la
-    lectura anterior; si sigue habiendo duda, la línea se descarta."""
-    games = [g for g in sched if g['v_pts'] is not None and g['h_pts'] is not None]
-    for g in games:
-        g['t'] = game_start_utc(g)
+def assign_games(deltas, sched, old_done, t0, season):
+    """Pone fecha, rival y resultado a cada línea. Basketball-Reference actualiza los
+    totales y el calendario en la misma tanda (a veces con un día de retraso), así
+    que el partido de cada línea es el partido de su equipo que el calendario da por
+    terminado ahora y no daba por terminado en la lectura anterior. Si un equipo
+    tiene dos partidos nuevos y el jugador solo jugó uno, no se sabe cuál: se descarta."""
+    done = [g for g in sched if g['v_pts'] is not None and g['h_pts'] is not None]
+    if old_done is None:          # primera vez: los terminados desde el día antes de la lectura anterior
+        cut = (t0 - timedelta(hours=24)).astimezone(ET).date().isoformat()
+        new = [g for g in done if g['date'] >= cut]
+    else:
+        new = [g for g in done if (g['date'], g['home']) not in old_done]
+    by_team = {}
+    for g in new:
+        for tm in (g['visitor'], g['home']):
+            by_team.setdefault(tm, []).append(g)
     out = []
     for d in deltas:
-        c = [g for g in games if d['team'] in (g['visitor'], g['home']) and t0 - timedelta(hours=3) < g['t'] <= t1]
-        if len(c) > 1:
-            c = [g for g in c if g['t'] > t0]
+        c = by_team.get(d['team'], [])
         if len(c) != 1:
             continue
         g = c[0]
@@ -434,7 +440,7 @@ def last_games(cli, mark, season, old_tot, rows, prev_log, now):
     old_cur = old_tot[old_tot['season'] == season]
     deltas = game_deltas(old_cur, rows)
     # calendario de los meses que cubre la ventana (normalmente uno)
-    d0, d1 = (t0 - timedelta(hours=8)).astimezone(ET).date(), now.astimezone(ET).date()
+    d0, d1 = (t0 - timedelta(hours=36)).astimezone(ET).date(), now.astimezone(ET).date()
     months, d = [], d0.replace(day=1)
     while d <= d1:
         months.append((d.year, d.month))
@@ -448,12 +454,16 @@ def last_games(cli, mark, season, old_tot, rows, prev_log, now):
         got = parse_schedule(raw)
         mark(key, 'ok' if got else 'parse_error', len(got))
         sched += got
+    old_sc = load(SCHED)
+    old_done = None
+    if not old_sc.empty:
+        od = old_sc[old_sc['v_pts'].notna() & old_sc['h_pts'].notna()]
+        old_done = set(zip(od['date'].astype(str), od['home'].astype(str)))
     if sched:
         sc = pd.DataFrame(sched)
-        old_sc = load(SCHED)
         sc = pd.concat([old_sc, sc], ignore_index=True) if not old_sc.empty else sc
         sc.drop_duplicates(['date', 'home'], keep='last').sort_values(['date', 'home']).to_csv(SCHED, index=False)
-    games = assign_games(deltas, sched, t0, now, season)
+    games = assign_games(deltas, sched, old_done, t0, season)
     if games:
         g = pd.DataFrame(games)
         old_g = load(RS_GAMES)

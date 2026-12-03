@@ -263,7 +263,7 @@ print('desde 1979-80:', len(edata), 'jugadores |', len(xdata), 'con temporadas a
 # sección 5). Va con la media de la temporada del jugador para comparar.
 LGF = ['date', 'team', 'opp', 'home', 'tp', 'op', 'mp', 'pts', 'trb', 'ast', 'stl', 'blk', 'drb', 'fg', 'fga',
        'x3p', 'x3pa', 'ft', 'fta', 'tov', 'pf', 'gs', 'a_mp', 'a_pts', 'a_trb', 'a_ast', 'a_stl', 'a_blk', 'a_drb',
-       'a_tov', 'a_ts', 'a_gs']
+       'a_tov', 'a_ts', 'a_gs', 'pm', 'bpm', 'a_bpm']
 LGM = {}
 _gp, _tp = ROOT / 'cache' / 'rs_games.csv', ROOT / 'cache' / 'rs_current_totals.csv'
 if len(_lv) and _gp.exists() and _tp.exists():
@@ -274,6 +274,12 @@ if len(_lv) and _gp.exists() and _tp.exists():
     _t = _t[_t['season'] == _season].copy()
     _t['multi'] = _t['team'].astype(str).str.match(r'^(TOT|\dTM)$')
     _t = _t.sort_values('multi').groupby('player_id').tail(1).set_index('player_id')   # la fila que suma todos sus equipos
+    _ap = ROOT / 'cache' / 'rs_current_advanced.csv'
+    _adv = pd.read_csv(_ap) if _ap.exists() else pd.DataFrame(columns=['season', 'team', 'player_id', 'bpm'])
+    _adv = _adv[_adv['season'] == _season].copy()
+    _adv['multi'] = _adv['team'].astype(str).str.match(r'^(TOT|\dTM)$')
+    _abpm = _adv.sort_values('multi').groupby('player_id').tail(1).set_index('player_id')['bpm']
+    _f = lambda x, d=1: None if pd.isna(x) else round(float(x), d)
     gsc = lambda r: (r['pts'] + .4 * r['fg'] - .7 * r['fga'] - .4 * (r['fta'] - r['ft']) + .7 * r['orb'] + .3 * r['drb']
                      + r['stl'] + .7 * r['ast'] + .7 * r['blk'] - .4 * r['pf'] - r['tov'])
     for _, r in _g.iterrows():
@@ -282,12 +288,14 @@ if len(_lv) and _gp.exists() and _tp.exists():
         av = (lambda k: round(float(a[k]) / n, 1)) if n else (lambda k: None)
         tsa = (float(a['fga']) + .44 * float(a['fta'])) if n else 0
         LGM[r['player_id']] = [str(r['date']), r['team'], r['opp'], int(r['home']), int(r['team_pts']), int(r['opp_pts']),
-                               *[int(r[k]) for k in ['mp', 'pts', 'trb', 'ast', 'stl', 'blk', 'drb', 'fg', 'fga', 'x3p', 'x3pa',
-                                                     'ft', 'fta', 'tov', 'pf']],
-                               round(float(gsc(r)), 1),
+                               _f(r['mp'], 0), *[int(r[k]) for k in ['pts', 'trb', 'ast', 'stl', 'blk', 'drb', 'fg', 'fga', 'x3p', 'x3pa',
+                                                                   'ft', 'fta', 'tov', 'pf']],
+                               (_f(r['gmsc']) if 'gmsc' in r and not pd.isna(r['gmsc']) else round(float(gsc(r)), 1)),
                                *[av(k) for k in ['mp', 'pts', 'trb', 'ast', 'stl', 'blk', 'drb', 'tov']],
                                (round(float(a['pts']) / (2 * tsa) * 100, 1) if tsa else None),
-                               (round(float(gsc({k: float(a[k]) for k in a.index if k in GAME_K})) / n, 1) if n else None)]
+                               (round(float(gsc({k: float(a[k]) for k in a.index if k in GAME_K})) / n, 1) if n else None),
+                               (_f(r['pm'], 0) if 'pm' in r else None), (_f(r['bpm']) if 'bpm' in r else None),
+                               _f(_abpm.get(r['player_id']))]
     print('último partido:', len(LGM), 'jugadores, el más reciente del', max((v[0] for v in LGM.values()), default='—'))
 
 payload = {'f': FIELDS, 'd': data, 'sf': SFIELDS, 'sd': sdata, 'smin': SMIN, 'sn': int(len(T)),

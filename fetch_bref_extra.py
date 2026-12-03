@@ -12,10 +12,10 @@ Descarga de Basketball-Reference, respetando su límite de velocidad:
   4. Liga regular de la temporada en curso (totales y avanzadas): el volcado va
      con semanas de retraso, así que se lee cada día y el pipeline la usa en
      lugar de la del volcado cuando trae más partidos.
-  5. Último partido de cada jugador de la temporada en curso: la diferencia entre
-     los totales de hoy y los de la lectura anterior. Si un jugador suma un
-     partido, esa diferencia es su línea de ese partido; el rival, la fecha y el
-     resultado salen del calendario del mes (una página más al día).
+  5. Último partido de cada jugador de la temporada en curso. Se lee la ficha de
+     cada partido de los últimos días (una página por partido, se publica nada más
+     acabar), con su BPM y su +/-. Si una ficha no se puede leer, se recurre a la
+     diferencia entre los totales de hoy y los de la lectura anterior.
 
 Si Basketball-Reference bloquea o falla, se conserva lo que ya hay en cache/ y
 verify_build.py decide si los datos siguen siendo lo bastante recientes.
@@ -431,16 +431,93 @@ def upsert(path, new_rows, keys):
 
 
 
+BOX_COLS = {'FG': 'fg', 'FGA': 'fga', '3P': 'x3p', '3PA': 'x3pa', 'FT': 'ft', 'FTA': 'fta', 'ORB': 'orb',
+            'DRB': 'drb', 'TRB': 'trb', 'AST': 'ast', 'STL': 'stl', 'BLK': 'blk', 'TOV': 'tov', 'PF': 'pf',
+            'PTS': 'pts', 'GmSc': 'gmsc', '+/-': 'pm'}
+BOX_DAYS = 3            # se buscan las fichas de los partidos de los últimos 3 días que falten
+
+
+def minutes(txt):
+    m = re.match(r'^(\d+):(\d{2})$', (txt or '').strip())
+    return round(int(m.group(1)) + int(m.group(2)) / 60, 1) if m else None
+
+
+def parse_box(raw, season, date, visitor, home):
+    """Ficha de un partido: la línea de cada jugador que jugó, con su BPM."""
+    _, tbls = tables(raw)
+    byid = {x['id']: x['el'] for x in tbls}
+    out, pts = [], {}
+    for team in (visitor, home):
+        tb, ta = byid.get(f'box-{team}-game-basic'), byid.get(f'box-{team}-game-advanced')
+        if tb is None:
+            return None
+        bpm = {}
+        if ta is not None:
+            _, arows = parse_table(ta)
+            for r in arows:
+                first = next(iter(r.values()))
+                m = PID.search(first[1] or '')
+                if m:
+                    bpm[m.group(1)] = num(r.get('BPM', ('', None))[0])
+        _, rows = parse_table(tb)
+        for r in rows:
+            first = next(iter(r.values()))
+            m = PID.search(first[1] or '')
+            mp = minutes(r.get('MP', ('', None))[0])
+            if not m or mp is None:
+                continue                                  # no jugó (o fila de totales)
+            rec = {'season': season, 'date': date, 'player_id': m.group(1), 'player': first[0], 'team': team,
+                   'mp': mp, **{v: num(r[k][0]) for k, v in BOX_COLS.items() if k in r}, 'bpm': bpm.get(m.group(1)),
+                   'src': 'box'}
+            out.append(rec)
+        pts[team] = sum((x.get('pts') or 0) for x in out if x['team'] == team)
+    if not out:
+        return None
+    for x in out:
+        home_ = x['team'] == home
+        x.update(opp=visitor if home_ else home, home=int(home_), team_pts=pts[x['team']],
+                 opp_pts=pts[visitor if home_ else home])
+    return out
+
+
+def box_games(cli, mark, season, sched, log, now):
+    """Fichas de los partidos de los últimos días que aún no se han leído."""
+    today_et = now.astimezone(ET).date()
+    first = (today_et - timedelta(days=BOX_DAYS)).isoformat()
+    done = set(log.get('box_done', []))
+    todo = sorted({(g['date'], g['visitor'], g['home']) for g in sched
+                   if first <= g['date'] < today_et.isoformat() and f"{g['date']}|{g['home']}" not in done})
+    rows, ok = [], 0
+    for date, vis, home in todo:
+        key = f"boxscores/{date.replace('-', '')}0{home}"
+        raw = cli.get(f'/{key}.html')
+        if raw is None:
+            mark(key, 'missing'); continue                 # todavía no publicada
+        got = parse_box(raw, season, date, vis, home)
+        if not got:
+            mark(key, 'parse_error'); continue
+        mark(key, 'ok', len(got)); rows += got; ok += 1
+        done.add(f'{date}|{home}')
+    log['box_done'] = sorted(k for k in done if k.split('|')[0] >= first)
+    if rows:
+        g = pd.DataFrame(rows)
+        old = load(RS_GAMES)
+        g = pd.concat([old, g], ignore_index=True) if not old.empty else g
+        g['_box'] = g['src'].eq('box') if 'src' in g else False
+        g = (g.sort_values('_box').drop_duplicates(['season', 'date', 'player_id'], keep='last')
+              .drop(columns='_box').sort_values(['season', 'date', 'player_id']))
+        g.to_csv(RS_GAMES, index=False)
+    print(f'  último partido: {len(todo)} fichas de partido pendientes, {ok} leídas, {len(rows)} líneas de jugador')
+
+
 def last_games(cli, mark, season, old_tot, rows, prev_log, now):
     """Sección 5: líneas de partido nuevas desde la lectura anterior."""
-    if old_tot.empty or prev_log.get('season') != season or not prev_log.get('at'):
-        print('  último partido: falta una lectura anterior de esta temporada, se empieza mañana')
-        return
-    t0 = datetime.fromisoformat(prev_log['at'])
-    old_cur = old_tot[old_tot['season'] == season]
-    deltas = game_deltas(old_cur, rows)
+    have_prev = not old_tot.empty and prev_log.get('season') == season and bool(prev_log.get('at'))
+    t0 = datetime.fromisoformat(prev_log['at']) if have_prev else now - timedelta(days=BOX_DAYS + 1)
+    deltas = game_deltas(old_tot[old_tot['season'] == season], rows) if have_prev else []
     # calendario de los meses que cubre la ventana (normalmente uno)
-    d0, d1 = (t0 - timedelta(hours=36)).astimezone(ET).date(), now.astimezone(ET).date()
+    d0 = min((t0 - timedelta(hours=36)).astimezone(ET).date(), now.astimezone(ET).date() - timedelta(days=BOX_DAYS))
+    d1 = now.astimezone(ET).date()
     months, d = [], d0.replace(day=1)
     while d <= d1:
         months.append((d.year, d.month))
@@ -463,15 +540,19 @@ def last_games(cli, mark, season, old_tot, rows, prev_log, now):
         sc = pd.DataFrame(sched)
         sc = pd.concat([old_sc, sc], ignore_index=True) if not old_sc.empty else sc
         sc.drop_duplicates(['date', 'home'], keep='last').sort_values(['date', 'home']).to_csv(SCHED, index=False)
-    games = assign_games(deltas, sched, old_done, t0, season)
+    games = assign_games(deltas, sched, old_done, t0, season) if have_prev else []
     if games:
-        g = pd.DataFrame(games)
+        g = pd.DataFrame(games).assign(src='diff')
         old_g = load(RS_GAMES)
         g = pd.concat([old_g, g], ignore_index=True) if not old_g.empty else g
-        g.drop_duplicates(['season', 'date', 'player_id', 'team'], keep='last') \
-         .sort_values(['season', 'date', 'player_id']).to_csv(RS_GAMES, index=False)
-    print(f'  último partido: {len(deltas)} líneas nuevas desde {prev_log["at"]}, {len(sched)} partidos '
+        g['_box'] = g['src'].eq('box')
+        # si ya hay ficha del partido, manda la ficha
+        g = (g.sort_values('_box').drop_duplicates(['season', 'date', 'player_id'], keep='last')
+              .drop(columns='_box').sort_values(['season', 'date', 'player_id']))
+        g.to_csv(RS_GAMES, index=False)
+    print(f'  último partido: {len(deltas)} líneas nuevas en los totales, {len(sched)} partidos '
           f'en el calendario, {len(games)} con rival y fecha')
+    return sched
 
 
 def main():
@@ -510,7 +591,8 @@ def main():
                     r['season'], r['lg'] = season, 'NBA'
                 if kind == 'totals' and season == cur:
                     try:
-                        last_games(cli, mark, season, old_tot, rows, prev_log, today)
+                        sched = last_games(cli, mark, season, old_tot, rows, prev_log, today)
+                        box_games(cli, mark, season, sched or [], log, today)
                     except Exception as e:                      # nunca tumba la lectura diaria
                         print(f'  AVISO último partido: {type(e).__name__}: {e}')
                 upsert(path, rows, ['season', 'lg'])

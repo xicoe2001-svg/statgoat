@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
   schedule:
     - cron: '17 9 * * *'        # cada día (la temporada en curso se actualiza a diario)
+    - cron: '17 15 * * *'       # segunda lectura: recoge las fichas de partido que por la mañana aún no estaban
   push:
     branches: [main]
     paths:

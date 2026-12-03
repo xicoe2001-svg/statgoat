@@ -258,6 +258,15 @@ edata = [[r['player_id'], int(r['rank']), r2(r['STATGOAT']),
 xdata = [row(r, rows80) for _, r in E[E.player_id.isin(cross)].iterrows()]
 print('desde 1979-80:', len(edata), 'jugadores |', len(xdata), 'con temporadas antes y después')
 
+# --------------------------------------------------- vista 'Solo playoffs'
+# Los cuatro bloques estadísticos medidos solo en playoffs, más Títulos (jugadores con
+# 500+ minutos de playoffs). Mismos campos que la vista desde 1979-80; Playoffs y
+# Premios no existen en esta vista.
+PVD = pd.read_csv(OUT / 'statgoat_po.csv')
+podata = [[r['player_id'], int(r['rank']), r2(r['STATGOAT']), r2(r['PROD'], 3), r2(r['EFIC'], 3), r2(r['IMPACTO'], 3),
+           r2(r['DEF'], 3), None, r2(r['TITULOS'], 3), None, 0, '', None, None, None] for _, r in PVD.iterrows()]
+print('solo playoffs:', len(podata), 'jugadores')
+
 # --------------------------------------------------- último partido (temporada en curso)
 # Sale de la diferencia entre dos lecturas diarias de los totales (fetch_bref_extra.py,
 # sección 5). Va con la media de la temporada del jugador para comparar.
@@ -318,7 +327,8 @@ if len(_lv) and _gp.exists() and _tp.exists():
 
 payload = {'f': FIELDS, 'd': data, 'sf': SFIELDS, 'sd': sdata, 'smin': SMIN, 'sn': int(len(T)),
            'yrs': yrs, 'ylive': LIVE, 'tms': tms, 'tfr': TFR, 'lgf': LGF, 'lgm': LGM,
-           'e': {'y0': ERA0, 'f': EF, 'd': edata, 'x': xdata, 'sn': int((T['season'] >= ERA0).sum())}}
+           'e': {'y0': ERA0, 'f': EF, 'd': edata, 'x': xdata, 'sn': int((T['season'] >= ERA0).sum())},
+           'po': {'f': EF, 'd': podata, 'min': 500}}
 raw = json.dumps(payload, ensure_ascii=False, separators=(',', ':'))
 open(OUT / 'all.min.json', 'w').write(raw)
 print('jugadores:', len(data), '| temporadas exportadas:', len(sdata), 'de', len(T), '| KB:', round(len(raw) / 1024, 1))
@@ -332,6 +342,10 @@ DET = ROOT / 'det'
 DET.mkdir(exist_ok=True)
 C0 = pd.read_pickle(OUT / 'careers_raw.pkl').set_index('player_id')
 PS = pd.read_pickle(OUT / 'playoff_seasons.pkl')
+# minutos de cada playoff que entran en sus mejores 4.000 (mismo orden que el bloque Playoffs)
+_o = PS.dropna(subset=['PO_SEASON']).sort_values('PO_SEASON', ascending=False)
+_prev = _o.groupby('player_id')['w'].cumsum() - _o['w']
+PS['take'] = np.minimum(_o['w'], (4000 - _prev).clip(lower=0)).reindex(PS.index).fillna(0)
 RG = pd.read_pickle(OUT / 'rings.pkl')
 SRC = pd.read_pickle(OUT / 'awards_src.pkl')
 AW, EOS, AST, FMV = SRC['aw'], SRC['eos'], SRC['astar'], SRC['fmv']
@@ -410,7 +424,9 @@ for pid in R['player_id']:
     if pp is not None:
         pp = pp.sort_values('season')
         d['po'] = [[int(r.season), str(r.team), rn(r.g, 0), rn(r.mp, 0), rn(r.pts_pg, 1), rn(r.trb_pg, 1),
-                    rn(r.ast_pg, 1), rn(r.bpm, 1), rn(r.ws_f, 1), rn(r.PO_SEASON)] for r in pp.itertuples()]
+                    rn(r.ast_pg, 1), rn(r.bpm, 1), rn(r.ws_f, 1), rn(r.PO_SEASON),
+                    # vista 'Solo playoffs': bloques de ese playoff y minutos que cuentan en sus mejores 4.000
+                    rn(r.PO_PROD), rn(r.PO_EFIC), rn(r.PO_IMP), rn(r.PO_DEF), rn(r.take, 0)] for r in pp.itertuples()]
         q = RI.loc[pid]
         d['pq'] = [rn(q['Q_peak']), rn(q['po_prior']), rn(q['po_quality']), rn(q['po_wp'], 0), rn(q['po_ws_f'], 1)]
     rg = g_rg.get(pid)

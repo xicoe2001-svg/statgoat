@@ -121,6 +121,37 @@ def season_z(df, cols, qual_mask, cap=Z_CAP):
     return out
 
 
+# Defensa por posición (desde 3-12-2026): las métricas defensivas de la caja favorecen a los
+# interiores (tapones, rebote defensivo, DBPM). Cada jugador se compara solo con los de su
+# grupo esa temporada: exteriores (PG, SG, SF) o interiores (PF, C). A igual reconocimiento
+# defensivo (All-Defense), la ventaja de los interiores baja de 0,85 a 0,14 desviaciones.
+# Sin posición registrada (casi todo antes de 1952) se queda el z contra todos.
+DEF_ZC = ['dbpm', 'dws_48', 'stl_percent', 'blk_percent', 'drb_percent']
+POS_GRP = {'PG': 'EXT', 'SG': 'EXT', 'SF': 'EXT', 'PF': 'INT', 'C': 'INT'}
+
+
+def pos_group(pos):
+    return pos.fillna('').astype(str).str.split('-').str[0].map(POS_GRP)
+
+
+def def_group_z(df, ref, ref_qual, cap=Z_CAP):
+    """Rehace el z de las métricas defensivas de df dentro de su grupo (exteriores o
+    interiores) de esa temporada, con la media y la desviación de los cualificados de ref."""
+    if 'pos' not in df or 'pos' not in ref:
+        return df
+    cols = [c for c in DEF_ZC if c in df and c in ref and c + '_z' in df]
+    gr = pos_group(ref['pos'])
+    q = ref_qual & gr.notna()
+    st = ref[q].assign(grp=gr[q]).groupby(['season', 'lg', 'grp'])[cols].agg(['mean', 'std'])
+    st.columns = [f'{c}|{f}' for c, f in st.columns]
+    j = (df[['season', 'lg']].reset_index(drop=True).assign(grp=pos_group(df['pos']).values)
+         .merge(st, left_on=['season', 'lg', 'grp'], right_index=True, how='left'))
+    for c in cols:
+        zg = np.clip((df[c].values - j[f'{c}|mean'].values) / j[f'{c}|std'].replace(0, np.nan).values, -cap, cap)
+        df[c + '_z'] = np.where(np.isnan(zg), df[c + '_z'].values, zg)
+    return df
+
+
 def wmean(frame, weights):
     """Media ponderada ignorando NaN y renormalizando los pesos disponibles."""
     w = pd.Series(weights)
@@ -183,6 +214,9 @@ def team_seasons(s, qual, adv_raw, pg_raw, tot_raw):
         st = ref[c].agg(['mean', 'std'])
         j = sp[['season', 'lg']].merge(st, left_on=['season', 'lg'], right_index=True, how='left')
         sp[c + '_z'] = np.clip((sp[c].values - j['mean'].values) / j['std'].replace(0, np.nan).values, -Z_CAP, Z_CAP)
+    if 'pos' not in sp:
+        sp = sp.merge(s[key + ['pos']].drop_duplicates(key), on=key, how='left')
+    sp = def_group_z(sp, s, qual)
     for name, w in DIM_W.items():
         val, cov = wmean(sp, w)
         sp[name] = val
@@ -324,6 +358,7 @@ def build():
     zcols = ZCOLS
     Z = season_z(s, zcols, qual)
     s = pd.concat([s.reset_index(drop=True), Z.reset_index(drop=True)], axis=1)
+    s = def_group_z(s, s, qual.reset_index(drop=True) if hasattr(qual, 'reset_index') else qual)
 
     # --------------------------------------------- dimensiones por temporada
     dims = DIM_W

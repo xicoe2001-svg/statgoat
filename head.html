@@ -246,6 +246,9 @@ td.bar{width:38%;min-width:130px}
 .pd-svg circle[data-i]{cursor:pointer}
 .pd-tap{font-size:12.5px;color:var(--ink-soft);margin:2px 0 0;min-height:1.4em}
 .pd-go{font-size:11.5px;padding:2px 8px;margin-left:6px}
+.sl.off{opacity:.38}
+.sl.off input{pointer-events:none}
+table.seas tr.cnt td{background:rgba(31,26,20,.06)}
 .pc-hon{display:flex;flex-wrap:wrap;gap:6px;padding:0 14px 12px}
 .pc-hon span{font-family:Archivo;font-size:11px;font-weight:600;letter-spacing:.02em;border:1px solid var(--ink);padding:3px 8px;background:var(--line)}
 .pc-note{font-size:12px;line-height:1.4;color:var(--ink-soft);margin:0;padding:0 14px 12px}
@@ -450,6 +453,7 @@ body.infoopen{overflow:hidden}
 
 <div class="yearbox" id="yearbox" hidden><button type="button" id="yprev" aria-label="◀">◀</button><select id="ysel"></select><button type="button" id="ynext" aria-label="▶">▶</button><span class="ynote" id="ynote"></span></div>
 <div class="erabox" id="erabox"><div class="filters era" id="erasel" role="group" aria-label="1979-80"></div><span class="eranote" id="eranote" hidden></span></div>
+<div class="erabox" id="pobox" hidden><div class="filters era" id="posel" role="group" aria-label="Playoffs"></div><span class="eranote" id="ponote" hidden></span></div>
 
 <div class="toolbar">
   <input id="q" type="search" placeholder="Buscar jugador…" data-i18n-ph="search" autocomplete="off">

@@ -13,6 +13,17 @@ const P80=(()=>{ if(!ERA) return null;
     ERA.f.forEach((k,i)=>{ if(k!=='id') r[F[k]]=e[i]; }); return r; }).filter(r=>r.length);
 })();
 let era=false, P=PALL;
+// Vista 'Solo playoffs': los cuatro bloques estadísticos medidos solo en playoffs, más Títulos
+// (jugadores con 500+ minutos de playoffs). Playoffs y Premios no existen en esta vista.
+const POVD=RAW.po||null;
+const PPO=(()=>{ if(!POVD) return null;
+  const by=new Map(PALL.map(p=>[get(p,'id'),p]));
+  return POVD.d.map(e=>{ const r=(by.get(e[0])||[]).slice(); if(!r.length) return null;
+    POVD.f.forEach((k,i)=>{ if(k!=='id') r[F[k]]=e[i]; }); return r; }).filter(Boolean);
+})();
+let pov=false;
+const PO_KEYS=['PROD','EFIC','IMPACTO','DEF','TITULOS'];
+const inView=k=>!pov||PO_KEYS.includes(k);
 // Por franquicia: cada paso de un jugador por un equipo, con solo lo hecho allí (tm/<código>.json)
 const TMS=RAW.tms||{}, TFRM=RAW.tfr||{}, TC=new Map();
 const LGF=RAW.lgf||[], LGM=RAW.lgm||{}, LGI=Object.fromEntries(LGF.map((k,i)=>[k,i]));   // último partido de la temporada en curso
@@ -91,6 +102,10 @@ es:{
   goCareer:n=>`Ver la carrera de ${n}`, goYear:y=>`Ver todo ${y}`, goSeasons:'Toca una temporada para abrirla en Por temporada.',
   yEmpty:(q,y)=>`Nadie que coincida con “${q}” llegó a los minutos mínimos en ${y}.`,
   era:{all:'Toda la historia','80':'Desde 1979-80'}, eraTag:'DESDE 1979-80',
+  pov:{rs:'Liga regular + playoffs',po:'Solo playoffs'},
+  poNote:n=>`Solo playoffs: Producción, Eficiencia, Impacto y Defensa medidos únicamente en playoffs (sus mejores 4.000 minutos, contraídos hacia la media si jugó poco), más Títulos. ${n} jugadores con 500+ minutos de playoffs. Playoffs y Premios no cuentan en esta vista.`,
+  poT:{title:'SUS PLAYOFFS, UNO A UNO',note:'Cada bloque, de 0 a 99, en ese playoff frente a los demás jugadores de esos playoffs. «Cuenta» son los minutos que entran en sus mejores 4.000, los que forman su nivel (80 % de cada bloque); el 20 % restante es lo aportado por encima de la media en todos sus playoffs. Antes de 1973-74 la defensa solo tiene Win Shares defensivas.',
+    h:['Temporada','Equipo','PJ','Min','Prod.','Efic.','Imp.','Def.','Cuenta'],none:'Sin playoffs registrados.'},
   eraNote:'Solo cuenta lo jugado desde 1979-80, el primer año con línea de 3 y con todas las estadísticas registradas: temporadas, playoffs, anillos, premios y totales.',
   wl_h:'Bienvenido a STATGOAT',
   wl_1:'Un índice de los mejores jugadores de la historia de la NBA, la ABA y la BAA. Cada estadística se mide contra los rivales de su propia temporada, así que se pueden comparar épocas distintas.',
@@ -120,7 +135,7 @@ es:{
   lg_attr:'<b>Atribución.</b> Los datos originales conservan sus licencias de origen. Si reutilizas este índice, cita Basketball-Reference.',
   lg_aff:'<b>Sin afiliación.</b> STATGOAT no está afiliado ni respaldado por la NBA, la NBPA ni Basketball-Reference.',
   lg_war:'<b>Sin garantía.</b> Esto es un análisis histórico bajo una ponderación concreta. No es una predicción, ni una recomendación de apuestas, ni una verdad establecida.',
-  pc:{ovr:'NOTA',mean:'media',open:'Abrir',better:x=>`mejor que el ${x}`,best:'el mejor de todos',tie:x=>`en el valor más bajo, con el ${x} de los jugadores`,tap:'Cada punto es un jugador; la línea, la media. Toca un punto para ver quién es.',
+  pc:{ovr:'NOTA',poLine:(g,m)=>`Playoffs: ${g} partidos · ${m} min`,ponote:'Vista «Solo playoffs»: cada bloque, de 0 a 99 (50 la media, +4,5 = 99), medido solo en playoffs frente a los jugadores con 500+ minutos de playoffs. Playoffs y Premios no cuentan en esta vista. Toca un bloque para ver dónde queda frente a todos.',mean:'media',open:'Abrir',better:x=>`mejor que el ${x}`,best:'el mejor de todos',tie:x=>`en el valor más bajo, con el ${x} de los jugadores`,tap:'Cada punto es un jugador; la línea, la media. Toca un punto para ver quién es.',
     npts:(n,y)=>y?`${mil(n)} jugadores de ${seasonLabel(y)}`:`${mil(n)} jugadores`,
     hint:'Toca un bloque para ver dónde queda frente a todos los demás.',more:'Ver el cálculo y todas las estadísticas ▼',less:'Ocultar el detalle ▲',
     note:'Cada bloque, de 0 a 99. No es un porcentaje ni una nota sobre 100: es la misma desviación del cálculo en otra escala. 50 es la media, cada desviación vale 10,9 puntos y +4,5 es 99. La nota y el puesto son los de la clasificación con tus pesos. Toca un bloque para ver dónde queda frente a todos los jugadores y a qué porcentaje supera.',
@@ -198,7 +213,7 @@ es:{
 <dt>Puntuación</dt><dd>Suma de los siete bloques por sus pesos, reescalada de 0 a 100 dentro del grupo: el primero marca 100. Si activas el bonus por totales, la escala pasa a 0-97 más hasta 3 puntos de bonus. Es una escala relativa: dice quién está por delante y por cuánto, no un valor absoluto.</dd>
 <dt>Carrera</dt><dd>Cada bloque se resume como <code>40% media de las 3 mejores temporadas + 40% media de las 7 mejores + 20% acumulado</code>. Antes de sumarlo, el acumulado se pasa a la misma escala que el pico a partir de su percentil histórico, para que cada porcentaje pese exactamente lo que dice: la longevidad cuenta un 20%, no más. Si un jugador tiene menos de 3 o de 7 temporadas computables, las que le faltan cuentan como 0 (un jugador medio de la liga): tres temporadas buenas no son un prime de siete. Prioriza el rendimiento por partido: nadie sube por acumular temporadas mediocres. Solo cuentan las temporadas de 1.000+ minutos.</dd>
 <dt>Puntos añadidos por eficiencia</dt><dd>Base del bloque de Eficiencia, en liga regular y en playoffs: <code>(TS% propio − TS% de su liga) × intentos</code>, o sea, cuántos puntos por partido suma un jugador por anotar mejor que la media de su liga ese año. Mide eficiencia y volumen a la vez: un pívot que tira 5 veces al 65% aporta menos que un anotador que tira 20 al 63%. Se completa con el control de pérdidas (30%).</dd>
-<dt>Bloque de Playoffs</dt><dd>Cada temporada de playoffs se mide contra los demás jugadores de esos mismos playoffs: producción, eficiencia (puntos añadidos por eficiencia y pérdidas) e impacto (WS/48 y BPM). La nota combina dos cosas: el nivel en sus mejores 4.000 minutos de playoffs (80%), igual que en liga regular cuentan las mejores temporadas, y las Win Shares acumuladas en playoffs (20%), igual que el acumulado en liga regular.</dd>
+<dt>Bloque de Playoffs</dt><dd>Cada temporada de playoffs se mide contra los demás jugadores de esos mismos playoffs: producción (25 %), eficiencia (15 %: puntos añadidos por eficiencia y pérdidas), impacto (40 %: WS/48 y BPM) y defensa (20 %: DBPM, Win Shares defensivas por 48 minutos y % de robo, tapón y rebote defensivo; antes de 1973-74 solo hay Win Shares defensivas). La defensa entra desde el 3-12-2026. La nota combina dos cosas: el nivel en sus mejores 4.000 minutos de playoffs (80%), igual que en liga regular cuentan las mejores temporadas, y las Win Shares acumuladas en playoffs (20%), igual que el acumulado en liga regular.</dd>
 <dt>Plus de playoffs</dt><dd>Si un jugador crece o se encoge en playoffs. Cada postemporada se compara con lo que cabía esperar de su propia liga regular de ese mismo año. +0,30 es crecer mucho (Kawhi, Hakeem, LeBron); por debajo de −0,10, baja. Con pocos minutos se acerca a 0. Se muestra en la ficha pero no suma ni resta: el nivel en playoffs ya recoge lo que rindió de verdad, y contar aparte la diferencia con lo esperado restaba nota a quien hacía una gran liga regular y premiaba a quien partía de una floja.</dd>
 <dt>Pocos minutos en playoffs</dt><dd>Una sola eliminatoria es una muestra pequeña. Por eso, cuantos menos minutos de playoffs tiene un jugador, más se acerca su nota a lo que predice su carrera en liga regular; con muchos minutos manda lo que hizo de verdad. Quien nunca jugó playoffs se queda en esa previsión de nivel y sin volumen acumulado.</dd>
 <dt>Crédito de anillo</dt><dd>Un anillo no vale igual para todos. Cada jugador se lleva la parte de las Win Shares de su equipo en esos playoffs que generó él: el mejor jugador de un campeón suele aportar entre un 20% y un 35%; un suplente, casi nada. Sin esto, un suplente con seis anillos superaría a Jerry West. Quien estaba en la plantilla pero no jugó esos playoffs se lleva un crédito mínimo; quien fue traspasado antes, ninguno.</dd>
@@ -209,6 +224,7 @@ es:{
 <dt>Quién entra</dt><dd>Los ${n} jugadores con al menos una temporada de 1.000+ minutos. Por debajo de eso el modelo no tiene nada que medir.</dd>
 </dl>
 <h3>LAS VISTAS DE LA WEB</h3><dl class="gl">
+<dt>Solo playoffs</dt><dd>En la pestaña Jugadores, el selector «Liga regular + playoffs / Solo playoffs» cambia de vista. En «Solo playoffs», Producción, Eficiencia, Impacto y Defensa se miden únicamente en playoffs: cada bloque es un 80 % su nivel en sus mejores 4.000 minutos de playoffs (los mismos que el bloque Playoffs, contraídos hacia la media si jugó poco) y un 20 % lo aportado por encima de la media en todos sus playoffs. Se suma Títulos, igual que en la vista normal. Playoffs y Premios no cuentan aquí (Premios es de liga regular). Entran los jugadores con 500 minutos de playoffs o más, y no hay bonus ni margen de puesto. En la ficha, el detalle enseña cada playoff con sus bloques y los minutos que cuentan.</dd>
 <dt>Último partido</dt><dd>En la ficha de los jugadores de la temporada en curso sale su último partido: fecha, rival, resultado, minutos y sus números agrupados por bloque (Producción, Eficiencia, Impacto y Defensa), cada uno junto a su media de la temporada, más el Game Score, una valoración clásica de un solo partido. Sale de la ficha de cada partido en Basketball-Reference, que se publica nada más acabar y se lee cada día (los partidos de los últimos tres días que falten). Impacto se ve con el BPM del partido y su +/- (la diferencia de puntos con él en pista). Si una ficha no se puede leer, se recurre a comparar los totales de un día con los del anterior, y entonces no hay BPM ni +/-. Si su equipo ya ha jugado un partido cuya ficha Basketball-Reference aún no ha publicado, la web lo avisa y enseña el anterior como «Partido anterior». No cuenta en la nota.</dd>
 <dt>La carta</dt><dd>Al abrir un jugador o una temporada sale primero su carta: la nota y el puesto con tus pesos, y cada bloque de 0 a 99. Esa cifra no es un porcentaje ni una nota sobre 100: es la misma desviación del cálculo en otra escala, 50 + 10,9 × desviación. La media queda en 50, +1 en 61, +2 en 72, +3 en 83, +4 en 94 y +4,5 en 99 (por debajo, −1 en 39 y −2 en 28). Ningún bloque ha pasado nunca de +4,5, así que nadie queda cortado en 99: solo el mejor de la historia en cada bloque se acerca. Cada punto de la carta pesa lo mismo en la nota, esté donde esté: subir de 83 a 94 cuenta igual que de 50 a 61, aunque arriba haya muchos menos jugadores. La carta lleva el número entero; al tocar el bloque sale con un decimal. Por eso no se usa el porcentaje, que daría 99 a casi todas las estrellas y estiraría las diferencias pequeñas de la zona media. El porcentaje real sale al tocar el bloque: +1 supera a un 86 % de los jugadores, +2 a un 95 % y +3 a un 99 %. No cambia nada del cálculo. Al tocar un bloque, un gráfico de puntos lo sitúa frente a todos los jugadores (en la carta de una temporada, frente a todos los jugadores de ese año): cada punto es un jugador y la línea discontinua es la media; encima, a qué porcentaje de ellos supera. Debajo, el botón «Ver el cálculo y todas las estadísticas» abre todo el detalle.</dd>
 <dt>De dónde sale la nota</dt><dd>En la ficha de cada jugador, cada bloque se despliega: las temporadas que cuentan y sus estadísticas, el cálculo de carrera (40 % mejores 3, 40 % mejores 7, 20 % acumulado), sus playoffs eliminatoria a eliminatoria, cada anillo con su valor y los premios año a año. A la derecha de cada bloque, los puntos que aporta a su nota con los pesos que tengas puestos: el punto de partida (todos los bloques en 0) más esos aportes da su nota. En Mejores temporadas, la ficha hace lo mismo con un solo año: cada métrica con su valor, su z frente a su liga ese año, su peso y lo que aporta; los playoffs de ese año con su previsión; el anillo según su parte de las Win Shares del equipo, y los premios de esa temporada.</dd>
@@ -293,6 +309,10 @@ en:{
   goCareer:n=>`See ${n}’s career`, goYear:y=>`See all of ${y}`, goSeasons:'Tap a season to open it in By season.',
   yEmpty:(q,y)=>`Nobody matching “${q}” reached the minimum minutes in ${y}.`,
   era:{all:'All history','80':'Since 1979-80'}, eraTag:'SINCE 1979-80',
+  pov:{rs:'Regular season + playoffs',po:'Playoffs only'},
+  poNote:n=>`Playoffs only: Production, Efficiency, Impact and Defense measured only in the playoffs (his best 4,000 minutes, shrunk towards the average if he played little), plus Titles. ${n} players with 500+ playoff minutes. Playoffs and Awards don’t count in this view.`,
+  poT:{title:'HIS PLAYOFFS, ONE BY ONE',note:'Each block from 0 to 99, in that postseason against the other players in those playoffs. “Counts” is the minutes that go into his best 4,000, which make up his level (80% of each block); the remaining 20% is what he added above average over all his playoffs. Before 1973-74 defense only has Defensive Win Shares.',
+    h:['Season','Team','G','Min','Prod.','Eff.','Imp.','Def.','Counts'],none:'No playoffs on record.'},
   eraNote:'Only what was played since 1979-80 counts, the first year with a 3-point line and every stat recorded: seasons, playoffs, rings, awards and totals.',
   wl_h:'Welcome to STATGOAT',
   wl_1:'An index of the best players in NBA, ABA and BAA history. Every stat is measured against the rivals of its own season, so different eras can be compared.',
@@ -322,7 +342,7 @@ en:{
   lg_attr:'<b>Attribution.</b> The original data keeps its source licenses. If you reuse this index, credit Basketball-Reference.',
   lg_aff:'<b>No affiliation.</b> STATGOAT is not affiliated with or endorsed by the NBA, the NBPA or Basketball-Reference.',
   lg_war:'<b>No warranty.</b> This is a historical analysis under one specific weighting. It is not a prediction, betting advice or settled truth.',
-  pc:{ovr:'SCORE',mean:'average',open:'Open',better:x=>`better than ${x}`,best:'the best of all',tie:x=>`at the lowest value, along with ${x} of players`,tap:'Each dot is a player; the line is the average. Tap a dot to see who it is.',
+  pc:{ovr:'SCORE',poLine:(g,m)=>`Playoffs: ${g} games · ${m} min`,ponote:'“Playoffs only” view: each block from 0 to 99 (50 the average, +4.5 = 99), measured only in the playoffs against players with 500+ playoff minutes. Playoffs and Awards don’t count in this view. Tap a block to see where he stands against everyone.',mean:'average',open:'Open',better:x=>`better than ${x}`,best:'the best of all',tie:x=>`at the lowest value, along with ${x} of players`,tap:'Each dot is a player; the line is the average. Tap a dot to see who it is.',
     npts:(n,y)=>y?`${mil(n)} players in ${seasonLabel(y)}`:`${mil(n)} players`,
     hint:'Tap a block to see where he stands against everyone else.',more:'See the calculation and all the stats ▼',less:'Hide the details ▲',
     note:'Each block from 0 to 99. It is not a percentage or a score out of 100: it is the same standard deviation used in the calculation, on another scale. 50 is the average, each deviation is worth 10.9 points and +4.5 is 99. Score and rank are the rankings’ ones with your weights. Tap a block to see where he stands against every player and what share he beats.',
@@ -400,7 +420,7 @@ en:{
 <dt>Score</dt><dd>The sum of the seven blocks times their weights, rescaled from 0 to 100 within the group: the leader scores 100. If you switch on the totals bonus, the scale becomes 0-97 plus up to 3 bonus points. It’s a relative scale: it tells you who’s ahead and by how much, not an absolute value.</dd>
 <dt>Career</dt><dd>Each block is summarized as <code>40% average of the 3 best seasons + 40% average of the 7 best + 20% cumulative</code>. Before it’s added, the cumulative part is converted to the same scale as the peak through its all-time percentile, so each percentage weighs exactly what it says: longevity counts for 20%, no more. If a player has fewer than 3 or 7 qualifying seasons, the missing ones count as 0 (a league-average player): three good seasons are not a seven-year prime. Per-game performance comes first: nobody climbs by piling up mediocre seasons. Only seasons with 1,000+ minutes count.</dd>
 <dt>Points added by efficiency</dt><dd>The core of the Efficiency block, in the regular season and the playoffs: <code>(his TS% − his league’s TS%) × attempts</code>, i.e. how many points per game a player adds by scoring better than his league’s average that year. It captures efficiency and volume together: a center shooting 5 times at 65% adds less than a scorer shooting 20 times at 63%. Ball security (30%) completes the block.</dd>
-<dt>Playoffs block</dt><dd>Each postseason is measured against the other players in those same playoffs: production, efficiency (points added by efficiency and turnovers) and impact (WS/48 and BPM). The mark combines two things: level over his best 4,000 playoff minutes (80%), just as the regular season counts his best seasons, and total playoff Win Shares (20%), just like the regular-season cumulative part.</dd>
+<dt>Playoffs block</dt><dd>Each postseason is measured against the other players in those same playoffs: production (25%), efficiency (15%: points added by efficiency and turnovers), impact (40%: WS/48 and BPM) and defense (20%: DBPM, Defensive Win Shares per 48 minutes and steal, block and defensive rebound %; before 1973-74 only Defensive Win Shares exist). Defense was added on 3 Dec 2026. The mark combines two things: level over his best 4,000 playoff minutes (80%), just as the regular season counts his best seasons, and total playoff Win Shares (20%), just like the regular-season cumulative part.</dd>
 <dt>Playoff plus</dt><dd>Whether a player rises or shrinks in the playoffs. Each postseason is compared with what his own regular season that same year predicted. +0.30 means rising a lot (Kawhi, Hakeem, LeBron); below −0.10, he drops. With few minutes it stays near 0. It’s shown on the player card but doesn’t add or subtract: playoff level already reflects what he really did, and counting the gap to expectations on top of it took points away from players with a great regular season and rewarded those starting from a weak one.</dd>
 <dt>Few playoff minutes</dt><dd>A single series is a small sample. So the fewer playoff minutes a player has, the closer his mark sits to what his regular-season career predicts; with plenty of minutes, what he actually did takes over. Players who never reached the playoffs stay at that predicted level, with no accumulated volume.</dd>
 <dt>Ring credit</dt><dd>Not every ring is worth the same. Each player gets the share of his team’s Win Shares in that postseason that he produced: a champion’s best player usually accounts for 20% to 35%; a bench player, almost nothing. Without this, a bench player with six rings would outrank Jerry West. A player on the roster who didn’t play in those playoffs gets a minimal credit; one traded away earlier, none.</dd>
@@ -411,6 +431,7 @@ en:{
 <dt>Who’s included</dt><dd>The ${n} players with at least one season of 1,000+ minutes. Below that, the model has nothing to measure.</dd>
 </dl>
 <h3>THE VIEWS ON THE SITE</h3><dl class="gl">
+<dt>Playoffs only</dt><dd>On the Players tab, the “Regular season + playoffs / Playoffs only” switch changes the view. In “Playoffs only”, Production, Efficiency, Impact and Defense are measured only in the playoffs: each block is 80% his level over his best 4,000 playoff minutes (the same ones as the Playoffs block, shrunk towards the average if he played little) and 20% what he added above average over all his playoffs. Titles are added, as in the normal view. Playoffs and Awards don’t count here (Awards are regular-season). Players with 500+ playoff minutes are included, and there is no bonus or rank range. On the card, the details show each postseason with its blocks and the minutes that count.</dd>
 <dt>Last game</dt><dd>The card of every current-season player shows his last game: date, opponent, result, minutes and his numbers grouped by block (Production, Efficiency, Impact and Defense), each next to his season average, plus the Game Score, a classic single-game rating. It comes from each game’s box score on Basketball-Reference, published right after the game and read every day (any games from the last three days still missing). Impact shows the game’s BPM and his +/- (the point difference with him on the court). If a box score can’t be read, it falls back to comparing one day’s totals with the previous one, and then there is no BPM or +/-. If his team has already played a game whose box score Basketball-Reference hasn’t published yet, the site says so and shows the earlier one as “Previous game”. It doesn’t count towards the score.</dd>
 <dt>The card</dt><dd>When you open a player or a season, his card comes first: score and rank with your weights, and each block from 0 to 99. That number is not a percentage or a score out of 100: it is the same standard deviation used in the calculation, on another scale, 50 + 10.9 × deviation. The average sits at 50, +1 at 61, +2 at 72, +3 at 83, +4 at 94 and +4.5 at 99 (below, −1 at 39 and −2 at 28). No block has ever gone beyond +4.5, so nobody gets cut off at 99: only the best in history in each block gets close. Every point on the card weighs the same in the score wherever it is: going from 83 to 94 counts as much as from 50 to 61, even though far fewer players are up there. The card shows whole numbers; tapping the block shows one decimal. That is why it doesn’t use percentages, which would give almost every star a 99 and stretch the small differences in the middle. The real percentage appears when you tap the block: +1 beats about 86% of players, +2 95% and +3 99%. It changes nothing in the calculation. Tapping a block opens a dot chart that places him against every player (on a season card, against every player that year): each dot is a player and the dashed line is the average; above it, the share of them he beats. Below it, the button “See the calculation and all the stats” opens every detail.</dd>
 <dt>Where the score comes from</dt><dd>On each player card, every block expands: the seasons that count and their stats, the career calculation (40% best 3, 40% best 7, 20% cumulative), his playoff runs one by one, every ring with its value and his awards year by year. Next to each block, the points it adds to his score with your current weights: the starting point (every block at 0) plus those points makes his score. In Best seasons, the card does the same for a single year: each metric with its value, its z against his league that year, its weight and what it adds; that year’s playoffs with their prediction; the ring by his share of the team’s Win Shares, and that season’s awards.</dd>
@@ -542,12 +563,13 @@ function glossBlocks(baseTxt){
 
 /* ---------- cálculo ---------- */
 function score(){
-  const tot=BLOCKS.reduce((s,b)=>s+W[b.k],0)||1;
-  const out=P.map((p,i)=>({i,p,v:BLOCKS.reduce((s,b)=>s+(W[b.k]/tot)*get(p,b.k),0)}));
+  const KB=BLOCKS.filter(b=>inView(b.k)), ub=useBonus&&!pov;
+  const tot=KB.reduce((s,b)=>s+W[b.k],0)||1;
+  const out=P.map((p,i)=>({i,p,v:KB.reduce((s,b)=>s+(W[b.k]/tot)*get(p,b.k),0)}));
   let lo=Infinity,hi=-Infinity;
   for(const o of out){if(o.v<lo)lo=o.v;if(o.v>hi)hi=o.v;}
   SCN={lo,hi,tot};
-  for(const o of out) o.s=useBonus ? 97*(o.v-lo)/((hi-lo)||1)+get(o.p,'bt') : 100*(o.v-lo)/((hi-lo)||1);
+  for(const o of out) o.s=ub ? 97*(o.v-lo)/((hi-lo)||1)+get(o.p,'bt') : 100*(o.v-lo)/((hi-lo)||1);
   out.sort((a,b)=>b.s-a.s);
   out.forEach((o,k)=>o.rk=k+1);
   return out;
@@ -672,14 +694,33 @@ function syncEra(){
   $('#erasel').innerHTML=['all','80'].map(k=>`<button type="button" data-e="${k}" aria-pressed="${(k==='80')===era}">${t.era[k]}</button>`).join('');
   $('#erasel').querySelectorAll('button').forEach(b=>b.onclick=()=>setEra(b.dataset.e==='80'));
   $('#eranote').hidden=!era; $('#eranote').textContent=era?t.eraNote:'';
-  $('#erabox').hidden=!P80||mode==='year'||!!TEAM;
+  $('#erabox').hidden=!P80||mode==='year'||!!TEAM||pov;
+}
+function syncPO(){
+  const t=T(), box=$('#pobox'); if(!box) return;
+  box.hidden=!PPO||mode!=='players';
+  $('#posel').innerHTML=['rs','po'].map(k=>`<button type="button" data-v="${k}" aria-pressed="${(k==='po')===pov}">${t.pov[k]}</button>`).join('');
+  $('#posel').querySelectorAll('button').forEach(b=>b.onclick=()=>setPO(b.dataset.v==='po'));
+  $('#ponote').hidden=!pov; $('#ponote').textContent=pov?t.poNote(mil(PPO.length)):'';
+  $('#teamsel').hidden=pov&&mode==='players';
+  ['PLAYOFFS','PREMIOS'].forEach(k=>{ const el=$('#s_'+k); if(el){ el.disabled=pov; el.closest('.sl')?.classList.toggle('off',pov); } });
+}
+function setPO(on,silent){
+  on=!!on&&!!PPO; if(on===pov) return;
+  pov=on;
+  if(pov){ era=false; TEAM=''; PT=null; P=PPO; if(filter==='pre80') filter='all'; }
+  else P=era?P80:PALL;
+  eraBase();
+  openRk=null; shown=CHUNK;
+  if(silent) return;
+  syncPO(); syncEra(); syncTeam(); applyStatic(); buildFilters(); recalc();
 }
 async function setTeam(fr,silent){
   fr=TMS[fr]?fr:'';
   let rows=null;
   if(fr){ rows=await loadTeam(fr); if(!rows){ fr=''; } }
   TEAM=fr; PT=rows;
-  if(TEAM){ era=false; P=PT; } else P=era?P80:PALL;
+  if(TEAM){ era=false; pov=false; P=PT; } else P=pov?PPO:era?P80:PALL;
   eraBase();
   openRk=null; openS=null; openY=null; shown=CHUNK; sShown=CHUNK; yShown=CHUNK;
   if(silent) return;
@@ -699,6 +740,7 @@ function syncTeam(){
 function setEra(on,silent){
   on=!!on&&!!P80; if(on===era) return;
   if(on&&TEAM){ TEAM=''; PT=null; syncTeam(); }
+  if(on&&pov){ pov=false; syncPO(); }
   era=on; P=era?P80:PALL; eraBase();
   if(era&&filter==='pre80') filter='all';
   if(era&&sFilter==='pre80') sFilter='all';
@@ -710,7 +752,7 @@ function setMode(m){
   if(m===mode) return;
   mode=m; query=''; $('#q').value='';
   document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===mode));
-  syncYearBox();
+  syncYearBox(); syncPO();
   buildFilters(); applyView(); renderTop(); renderTable();
   if(mode==='year'&&YLOADED!==YEAR) showYear(YEAR);
 }
@@ -750,6 +792,7 @@ function gotoPlayer(id){
   if(mode!=='players'){ mode='players'; document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===mode)); syncYearBox(); }
   if(TEAM&&!P.some(p=>get(p,'id')===id)){ TEAM=''; PT=null; P=era?P80:PALL; eraBase(); syncTeam(); }
   if(era&&!P.some(p=>get(p,'id')===id)){ era=false; P=PALL; eraBase(); syncEra(); applyStatic(); }
+  if(pov&&!P.some(p=>get(p,'id')===id)){ pov=false; P=PALL; eraBase(); syncPO(); syncEra(); syncTeam(); applyStatic(); }
   buildFilters(); applyView(); renderTop();
   const o=scored.find(o=>get(o.p,'id')===id), idx=o?view.indexOf(o):-1;
   openRk=o?o.rk:null; if(idx>=0) shown=Math.max(shown,idx+5);
@@ -792,7 +835,7 @@ async function showYear(y){
 }
 function syncYearBox(){
   const on=mode==='year', t=T();
-  $('#yearbox').hidden=!on; $('#erabox').hidden=on||!P80||!!TEAM;
+  $('#yearbox').hidden=!on; $('#erabox').hidden=on||!P80||!!TEAM||pov; syncPO();
   $('#teamnote').hidden=!(TEAM&&mode==='players');
   if(!on) return;
   $('#ysel').innerHTML=YLIST.map(y=>`<option value="${y}"${y===YEAR?' selected':''}>${seasonLabel(y)}${y===YLIVE.live?' · '+t.liveTag:''}</option>`).join('');
@@ -888,7 +931,7 @@ function setLang(l){
   LANG=l;
   try{localStorage.setItem('statgoat_lang',l);}catch(e){}
   try{const u=new URL(location.href); u.searchParams.set('lang',l); history.replaceState(null,'',u);}catch(e){}
-  applyStatic(); buildControls(); syncEra(); syncTeam(); recalc();
+  applyStatic(); buildControls(); syncEra(); syncPO(); syncTeam(); recalc();
 }
 
 /* ---------- render ---------- */
@@ -910,6 +953,7 @@ function stateURL(){
   set('sf', sFilter==='all'?null:sFilter);
   set('pos', posF==='all'?null:posF);
   set('e', era?'80':null);
+  set('po', pov?'1':null);
   set('tm', TEAM||null);
   set('i', INFO||null);
   const op=mode==='players'&&openRk?scored[openRk-1]:null;
@@ -929,7 +973,7 @@ function readURL(){
   if(SFILTERS[sp.get('sf')]) sFilter=sp.get('sf');
   if(POSK.includes(sp.get('pos'))) posF=sp.get('pos');
   if(YRS[+sp.get('yr')]) YEAR=+sp.get('yr');
-  return {seasons:sp.get('t')==='s', year:sp.get('t')==='y', p:sp.get('p'), s:sp.get('s'), era:sp.get('e')==='80', tm:TMS[sp.get('tm')]?sp.get('tm'):'', i:sp.get('i')};
+  return {seasons:sp.get('t')==='s', year:sp.get('t')==='y', p:sp.get('p'), s:sp.get('s'), era:sp.get('e')==='80', po:sp.get('po')==='1', tm:TMS[sp.get('tm')]?sp.get('tm'):'', i:sp.get('i')};
 }
 function openFromURL(st){
   if(st.p&&mode==='players'){
@@ -1199,9 +1243,10 @@ function playerCard(p,o){
   const g=k=>get(p,k), t=T(), h=t.pc.hon;
   const hon=[['ring',g('ring')],['fmvp',g('fmvp')],['mvp',g('mvp')],['dpoy',g('dpoy')],['ast',g('ast')]].filter(x=>x[1]>0).map(x=>h[x[0]](x[1]));
   const teams=(g('tm')||[]).join(' · ');
+  const pol=pov&&g('pog')?t.pc.poLine(mil(g('pog')),mil(Math.round(g('pomp')||0))):'';
   return pcard({head:{sc:Math.round(o.s),rk:o.rk,n:g('n'),
-      l:[[t.posOne[g('pos')],`${g('y0')}–${g('y1')}`,t.pc.seas(g('sea'))].filter(Boolean).join(' · '), teams+(g('lg')&&g('lg')!=='NBA'?' · '+g('lg'):'')].filter(Boolean)},
-    att:BLOCKS.map(b=>({k:b.k,c:b.c,l:bn(b.k),r:RATE(g(b.k))})), hon, note:t.pc.note, ctx:{kind:'p',id:g('id')}});
+      l:[[t.posOne[g('pos')],`${g('y0')}–${g('y1')}`,t.pc.seas(g('sea'))].filter(Boolean).join(' · '), teams+(g('lg')&&g('lg')!=='NBA'?' · '+g('lg'):''), pol].filter(Boolean)},
+    att:BLOCKS.map(b=>({k:b.k,c:b.c,l:bn(b.k),r:RATE(g(b.k))})), hon, note:pov?t.pc.ponote:t.pc.note, ctx:{kind:'p',id:g('id')}});
 }
 function seasonCard(r,o){
   const g=k=>sg(r,k), t=T(), h=t.pc.shon;
@@ -1392,7 +1437,27 @@ function xpanel(p,k,det){
   }
   return '';
 }
+function poPanel(p){
+  const id=get(p,'id'), t=T().poT;
+  loadDet(id).then(det=>{
+    const box=document.querySelector(`.popanel[data-id="${id}"]`); if(!box) return;
+    const po=(det&&det.po)||[];
+    if(!po.length){ box.innerHTML=`<p class="pnote">${t.none}</p>`; return; }
+    const cell=v=>v==null?'<td>—</td>':`<td><b style="color:var(--ink)">${RATE(v)}</b></td>`;
+    box.innerHTML=`<div class="xt"><table class="seas"><thead><tr>${t.h.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${
+      po.map(r=>`<tr${r[14]>0?' class="cnt"':''}><td>${seasonLabel(r[0])}</td><td>${r[1]}</td><td>${r[2]==null?'—':mil(Math.round(r[2]))}</td><td>${r[3]==null?'—':mil(Math.round(r[3]))}</td>${cell(r[10])}${cell(r[11])}${cell(r[12])}${cell(r[13])}<td>${r[14]>0?mil(r[14]):'—'}</td></tr>`).join('')}</tbody></table></div><p class="pnote">${t.note}</p>`;
+  });
+  return `<div class="card" style="grid-column:1/-1"><h4>${t.title}</h4><div class="popanel" data-id="${id}"><p class="pnote">${T().card.dx.loading}</p></div></div>`;
+}
 function detail(p,o){
+  if(pov) return `<tr class="det"><td colspan="4"><div class="dgrid">
+    ${fbar([])}
+    <div class="ptop">${playerCard(p,o)}</div>
+    ${lastGame(get(p,'id'))}
+    ${moreBtn()}
+    <div class="dfull"${FULLD?'':' hidden'}>${poPanel(p)}</div>
+    ${fend()}
+  </div></td></tr>`;
   const g=k=>get(p,k), c=T().card, n=P.length.toLocaleString(loc());
   const blocks=BLOCKS.map(b=>{
     const v=g(b.k), w=Math.min(50,Math.abs(v)/7*50);
@@ -1504,7 +1569,8 @@ applyStatic();
 scored=score(); BASE_ORDER=scored.map(o=>o.i);   // orden base, antes de leer la dirección
 const ST=readURL();
 if(ST.era) setEra(true,true);
-buildControls(); syncEra();
+if(ST.po) setPO(true,true);
+buildControls(); syncEra(); syncPO();
 syncP(); recalc();
 if(ST.seasons) setMode('seasons');
 if(ST.year){ const m=(ST.s||'').match(/^(.+)-(\d{4})$/); if(m&&+m[2]===YEAR) PENDY=m[1]; setMode('year'); }
@@ -1553,7 +1619,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape') closeWelcome();});
 // Si la dirección ya abre una vista concreta, no tapar la tabla; si es primera visita, mostrar la tarjeta
 (function(){
   const sp=URL0;
-  const linked=['w','b','t','f','sf','pos','p','s','e','tm','i'].some(k=>sp.has(k));
+  const linked=['w','b','t','f','sf','pos','p','s','e','po','tm','i'].some(k=>sp.has(k));
   let seen=false; try{seen=localStorage.getItem('statgoat_welcome')==='1';}catch(e){seen=true;}
   if(!linked && !seen) openWelcome();
 })();

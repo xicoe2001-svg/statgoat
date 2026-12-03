@@ -174,6 +174,9 @@ if not _rg.empty:
     _a = _rg.groupby(['season', 'date', 'team']).agg(p=('pts', 'sum'), t=('team_pts', 'first')).reset_index()
     print(f"  INFO último partido: en {int((_a['p'] == _a['t']).sum())} de {len(_a)} partidos de equipo los puntos de sus "
           "jugadores suman el resultado (si faltan, es que alguien sumó dos partidos de golpe y no se guardó)")
+PV = read(ROOT / '_build' / 'statgoat_po.csv')
+check(len(PV) >= 800 and {'jamesle01', 'jordami01'} <= set(PV.head(5)['player_id']) and '"po":{"f"' in txt,
+      f'solo playoffs: {len(PV)} jugadores, LeBron y Jordan entre los 5 primeros y datos en la web')
 cn = (ROOT / 'CNAME').read_text().strip() if (ROOT / 'CNAME').exists() else ''
 check(cn == 'statgoat.org' and 'content="https://statgoat.org/"' in txt,
       'dominio propio: CNAME con statgoat.org y vista previa apuntando a https://statgoat.org/')

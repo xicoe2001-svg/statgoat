@@ -31,8 +31,13 @@ PO_SUBDIMS = {
     'PROD': {'pts_pg_z': .40, 'trb_pg_z': .20, 'ast_pg_z': .20, 'stl_pg_z': .10, 'blk_pg_z': .10},
     'EFIC': {'tsa_z': .70, 'tov_neg_z': .30},
     'IMP': {'ws_48_z': .50, 'bpm_z': .50},
+    # defensa en playoffs (desde 3-12-2026): las mismas métricas que en liga regular;
+    # antes de 1973-74 solo hay Win Shares defensivas
+    'DEF': {'dbpm_z': .40, 'dws_48_z': .30, 'stl_percent_z': .10, 'blk_percent_z': .10, 'drb_percent_z': .10},
 }
-PO_DIM_W = {'PROD': .30, 'EFIC': .15, 'IMP': .55}
+PO_DIM_W = {'PROD': .25, 'EFIC': .15, 'IMP': .40, 'DEF': .20}
+RS_OF = {'PROD': 'PROD', 'EFIC': 'EFIC', 'IMP': 'IMPACTO', 'DEF': 'DEF'}   # bloque de liga regular equivalente
+PO_VIEW_MIN = 500       # minutos de playoffs para entrar en la vista 'Solo playoffs'
 
 
 def z(x):
@@ -119,7 +124,7 @@ def playoff_seasons():
     if tot.empty:
         raise SystemExit('ABORTA: no hay estadísticas de playoffs en cache/. Ejecuta antes fetch_bref_extra.py')
     keep = ['season', 'lg', 'player_id', 'per', 'ts_percent', 'tov_percent', 'usg_percent', 'ows', 'dws',
-            'ws', 'ws_48', 'obpm', 'dbpm', 'bpm', 'vorp']
+            'ws', 'ws_48', 'obpm', 'dbpm', 'bpm', 'vorp', 'stl_percent', 'blk_percent', 'drb_percent']
     adv = adv[[c for c in keep if c in adv.columns]] if not adv.empty else pd.DataFrame(columns=keep[:3])
     ps = tot.merge(adv.drop_duplicates(['season', 'lg', 'player_id']), on=['season', 'lg', 'player_id'], how='left')
     ps = ps[ps['g'].fillna(0) > 0].copy()
@@ -129,6 +134,7 @@ def playoff_seasons():
     ps['ts'] = np.where(den > 0, ps['pts'] / den, np.nan)
     ps['ts'] = ps['ts'].fillna(ps.get('ts_percent'))
     ps['tov_neg'] = -ps['tov_percent'] if 'tov_percent' in ps else np.nan
+    ps['dws_48'] = np.where(ps['mp'] > 0, ps['dws'] / ps['mp'] * 48, np.nan)
     # peso de cada temporada: minutos jugados; antes de 1952 no hay minutos -> 30 por partido
     ps['w'] = ps['mp'].where(ps['mp'].notna(), ps['g'] * 30.0)
     # Win Shares de playoffs: donde la fuente no las da (primeros años) se estiman
@@ -139,7 +145,8 @@ def playoff_seasons():
 
     qual = (ps['g'] >= 3) & ((ps['mp'] >= 60) | ps['mp'].isna())
     ps['tsa'] = ts_added(ps, 'pts_pg', 'ts', qual)      # mismo criterio que en liga regular
-    zc = ['pts_pg', 'trb_pg', 'ast_pg', 'stl_pg', 'blk_pg', 'ts', 'tsa', 'tov_neg', 'per', 'ws_48', 'bpm']
+    zc = ['pts_pg', 'trb_pg', 'ast_pg', 'stl_pg', 'blk_pg', 'ts', 'tsa', 'tov_neg', 'per', 'ws_48', 'bpm',
+          'dbpm', 'dws_48', 'stl_percent', 'blk_percent', 'drb_percent']
     ps = pd.concat([ps, season_z(ps, [c for c in zc if c in ps], qual)], axis=1)
     for d, w in PO_SUBDIMS.items():
         ps['PO_' + d] = wmean(ps, {k: v for k, v in w.items() if k in ps})
@@ -167,9 +174,8 @@ def playoff_career(ps, C, s):
     q['Q_peak'] = q['tx'] / q['po_wp']
 
     # plus frente a la liga regular de la misma temporada
-    rs = s[['season', 'lg', 'player_id', 'PROD', 'EFIC', 'IMPACTO']].copy()
-    rs['RS_SEASON'] = (PO_DIM_W['PROD'] * rs['PROD'] + PO_DIM_W['EFIC'] * rs['EFIC']
-                       + PO_DIM_W['IMP'] * rs['IMPACTO'])
+    rs = s[['season', 'lg', 'player_id', 'PROD', 'EFIC', 'IMPACTO', 'DEF']].copy()
+    rs['RS_SEASON'] = wmean(rs, {RS_OF[k]: v for k, v in PO_DIM_W.items()})
     m = g.merge(rs[['season', 'lg', 'player_id', 'RS_SEASON']], on=['season', 'lg', 'player_id']).dropna(subset=['RS_SEASON'])
     sw = np.sqrt(m['w'].values)
     A = np.column_stack([np.ones(len(m)), m['RS_SEASON']])
@@ -203,7 +209,7 @@ def playoff_career(ps, C, s):
     C['po_wp'] = C['po_wp'].fillna(0)
     C['po_plus'] = C['po_plus'].fillna(0)
     # previsión de su nivel en playoffs a partir de su carrera en liga regular
-    X = C[['PROD_career', 'EFIC_career', 'IMPACTO_career']].copy()
+    X = C[['PROD_career', 'EFIC_career', 'IMPACTO_career', 'DEF_career']].copy()
     X = X.fillna(X.median())
     fit = (C['po_w'] >= 1500) & C['Q_peak'].notna()
     A = np.column_stack([np.ones(fit.sum()), X[fit].values])
@@ -276,7 +282,7 @@ def season_ranking(s, ps, aw, eos, astar, ch, fmv, pw=None):
     t = t.merge(g, on=key, how='left')
     t['pw'] = t['pw'].fillna(0)
     t['pws'] = t['pws'].fillna(0)
-    rs = PO_DIM_W['PROD'] * t['PROD'] + PO_DIM_W['EFIC'] * t['EFIC'] + PO_DIM_W['IMP'] * t['IMPACTO']
+    rs = wmean(t, {RS_OF[k]: v for k, v in PO_DIM_W.items()})
     ok = t['po'].notna()
     sw = np.sqrt(t.loc[ok, 'pw'].values)
     A = np.column_stack([np.ones(ok.sum()), rs[ok]])
@@ -535,6 +541,44 @@ def index(C, allr, aw, eos, astar, fmv, tag=''):
     return R, B, W
 
 
+def playoff_view(ps, allr, fmv):
+    """Vista 'Solo playoffs': los cuatro bloques estadísticos medidos solo en playoffs,
+    más Títulos. Cada bloque = 80 % nivel en sus mejores 4.000 minutos de playoffs
+    (las mismas carreras que el bloque Playoffs, contraído hacia la media si jugó poco)
+    + 20 % volumen (lo aportado por encima de la media, acumulado). Sin liga regular
+    ni premios. Entran los jugadores con 500+ minutos de playoffs."""
+    g = ps.dropna(subset=['PO_SEASON']).sort_values('PO_SEASON', ascending=False).copy()
+    g['prev'] = g.groupby('player_id')['w'].cumsum() - g['w']
+    g['take'] = np.minimum(g['w'], (PEAK_MIN - g['prev']).clip(lower=0))
+    V = g.groupby('player_id').agg(po_w=('w', 'sum'), po_g=('g', 'sum'))
+    for d in PO_DIM_W:
+        col = 'PO_' + d
+        gg = g.dropna(subset=[col])
+        tk = gg.groupby('player_id')['take'].sum()
+        lvl = (gg['take'] * gg[col]).groupby(gg['player_id']).sum() / tk.replace(0, np.nan)
+        V['L_' + d] = tk * lvl / (tk + SHRINK_K)                       # contraído hacia 0 (media)
+        V['V_' + d] = np.log1p((gg[col].clip(lower=0) * gg['w'] / 1000).groupby(gg['player_id']).sum())
+    V = V[V['po_w'] >= PO_VIEW_MIN].reset_index()
+    V = V.merge(ring_agg(allr), on='player_id', how='left') \
+         .merge(fmv.groupby('player_id').size().rename('fmvp').reset_index(), on='player_id', how='left')
+    V[['ring_credit', 'fmvp']] = V[['ring_credit', 'fmvp']].fillna(0)
+    B = pd.DataFrame({'player_id': V['player_id']})
+    for d in PO_DIM_W:
+        lv = V['L_' + d].fillna(V['L_' + d].median())                # sin dato en su época: neutro
+        B[RS_OF[d]] = z(0.80 * z(lv) + 0.20 * z(V['V_' + d].fillna(0)))
+    B['TITULOS'] = z(0.70 * z(V['ring_credit']) + 0.30 * z(V['fmvp']))
+    Wp = {'PROD': .15, 'EFIC': .07, 'IMPACTO': .20, 'DEF': .13, 'TITULOS': .15}
+    for k in Wp:
+        B[k] = soft(B[k])
+    ref = np.concatenate([B[k].values for k in ['PROD', 'EFIC', 'IMPACTO', 'DEF']])
+    B['TITULOS'] = palmares_scale(B['TITULOS'].values, ref)
+    B['raw'] = sum(B[k] * v for k, v in Wp.items())
+    B['STATGOAT'] = (100 * (B['raw'] - B['raw'].min()) / (B['raw'].max() - B['raw'].min())).round(2)
+    B = B.merge(V[['player_id', 'po_w', 'po_g']], on='player_id').sort_values('STATGOAT', ascending=False)
+    B.insert(0, 'rank', range(1, len(B) + 1))
+    return B
+
+
 # ------------------------------------------------------------------ principal
 def main():
     s = pd.read_pickle(OUT / 'seasons.pkl')
@@ -595,6 +639,13 @@ def main():
     R80.to_csv(OUT / 'statgoat_1980.csv', index=False)
     print('\n--- desde 1979-80 ---')
     print(R80.head(20)[cols].to_string(index=False, float_format=lambda x: f'{x:6.2f}'))
+
+    # ------------------------------------------------- vista 'Solo playoffs'
+    PV = playoff_view(ps, allr, fmv)
+    PV.to_csv(OUT / 'statgoat_po.csv', index=False)
+    nm = R.set_index('player_id')['player']
+    print(f'\n--- solo playoffs ({len(PV)} jugadores con {PO_VIEW_MIN}+ minutos) ---')
+    print(' | '.join(f"{int(r['rank'])}. {nm.get(r['player_id'], r['player_id'])} {r['STATGOAT']:.1f}" for _, r in PV.head(15).iterrows()))
 
     franchise_view(ps, allr, aw, eos, astar, fmv)
     return R

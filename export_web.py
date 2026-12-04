@@ -325,78 +325,48 @@ if len(_lv) and _gp.exists() and _tp.exists():
                                  (_tl.get(r['team'])))]
     print('último partido:', len(LGM), 'jugadores, el más reciente del', max((v[0] for v in LGM.values()), default='—'))
 
-# --------------------------------------------------- especialistas (esp.json)
-# Un ranking por estadística, aparte del índice: la carrera con la regla 40/40/20 sobre
-# el z de cada temporada (statgoat_pipeline.esp_careers) y las mejores temporadas.
-# Va en un archivo aparte que la web descarga al abrir la pestaña.
-# Carreras: [id, puesto, valor, c1, c2, c3, temporadas con el dato]
-# Temporadas: [id, puesto, año, equipo, liga, posición, valor, c1, c2, c3]
-#   c1 = lo que se mide, por partido (en tiro de 3, tiro libre y eficiencia: lo añadido
-#   frente a la media de la liga); c2 y c3 = el contexto (% de acierto, intentos o puntos).
-ESPK = ['pts', 'trb', 'ast', 'stl', 'blk', 'x3p', 'x3a', 'fta', 'ts', 'orb']
-EC = pd.read_pickle(OUT / 'esp_careers.pkl')
-EC = EC[EC.index.isin(ids)]
-_ss = pd.read_pickle(OUT / 'seasons.pkl')
-_ss = _ss[_ss.player_id.isin(ids) & ~_ss['running'].astype(bool)].copy()
-
-
-def _sums(df, k):
-    """Sumas de las que salen c1, c2 y c3 (así la carrera es suma de temporadas)."""
-    g = df['g'].where(df['g'] > 0)
-    has = df['espr_' + k].notna()
-    gs = g.where(has)
-    d = {'g': gs, 'm': df['espr_' + k] * gs}            # lo medido x partidos
-    if k == 'x3p':
-        d.update({'a': df['x3p_tot'].where(has), 'b': df['x3pa_tot'].where(has)})
-    elif k == 'x3a':
-        d.update({'a': df['x3p_tot'].where(has), 'b': df['x3pa_tot'].where(has)})
-    elif k == 'fta':
-        d.update({'a': df['ft_tot'].where(has), 'b': df['fta_tot'].where(has)})
-    elif k == 'ts':
-        d.update({'a': df['pts_tot'].where(has), 'b': (2 * (df['fga_tot'] + .44 * df['fta_tot'])).where(has)})
-    return pd.DataFrame(d)
-
-
-def _ctx(x, k):
-    q = lambda n, d, f=1.0: (n * f / d) if d and d == d and n == n else None
-    g = x['g']
-    c1 = q(x['m'], g)
-    if k == 'x3p':
-        return r2(c1, 1), r2(q(x['a'], x['b'], 100), 1), None
-    if k in ('x3a', 'fta'):
-        return r2(c1, 2), r2(q(x['a'], x['b'], 100), 1), r2(q(x['b'], g), 1)
-    if k == 'ts':
-        return r2(c1, 1), r2(q(x['a'], x['b'], 100), 1), r2(q(x['a'], g), 1)
-    return r2(c1, 1), None, None
-
-
-ESPC, ESPS, ESPN = {}, {}, {}
+# --------------------------------------------------- especialistas (esp/<disciplina>.json)
+# Un ranking por disciplina, aparte del índice (statgoat_pipeline.esp_build): la nota y sus
+# partes (Dominio, Por partido, Total y, en las de tiro, Acierto), en desviaciones, más los
+# números en bruto. Un archivo por disciplina que la web descarga al elegirla.
+# Carreras:   [id, puesto, nota, D, PG, TOT, AC, por partido, total, %, intentos/p, temporadas]
+# Temporadas: [id, puesto, año, equipo, liga, posición, nota, D, PG, TOT, AC, por partido, total, %, intentos/p]
+EB = pd.read_pickle(OUT / 'esp.pkl')
+ESPD = ROOT / 'esp'
+ESPD.mkdir(exist_ok=True)
 _pos = {p: str(v).split('-')[0] for p, v in R.set_index('player_id')['pos'].items()}
-for k in ESPK:
-    agg = _sums(_ss, k).groupby(_ss['player_id']).sum(min_count=1)
-    v = EC[k].dropna().sort_values(ascending=False)
-    ESPN[k] = [int(len(v)), 0]
-    vrk = pd.Series(range(1, len(v) + 1), index=v.index)
-    # los 600 primeros y los 120 primeros de cada posición (para el filtro por posición)
-    pv = v.index.map(lambda p: _pos.get(p, ''))
-    v = v[vrk.lt(601).values | (pd.Series(pv).groupby(pv).cumcount() < 120).values]
-    ESPC[k] = [[pid, int(vrk[pid]), r2(val, 3), *_ctx(agg.loc[pid], k), int(EC.at[pid, k + '_n'])]
-               for pid, val in v.items()]
-    # temporadas: las 1.000+ minutos con el dato, por z y, a igualdad (tope de 4), por lo medido en bruto
-    c = _ss[_ss['countable'] & _ss['esp_' + k].notna()].copy()
-    c = c.assign(_z=c['esp_' + k].round(6)).sort_values(['_z', 'espr_' + k], ascending=False)
-    c['_rk'] = range(1, len(c) + 1)
-    ESPN[k][1] = int(len(c))
-    c['_p'] = c['pos'].fillna('').astype(str).str.split('-').str[0]
-    c = c[(c['_rk'] <= 250) | (c.groupby('_p').cumcount() < 40)]
-    sx = _sums(c, k)
-    ESPS[k] = [[r['player_id'], int(r['_rk']), int(r['season']), str(r['team']), r['lg'], r['_p'],
-                r2(r['esp_' + k], 3), *_ctx(sx.loc[i], k)] for i, r in c.iterrows()]
-ESPJ = json.dumps({'k': ESPK, 'n': ESPN, 'c': ESPC, 's': ESPS}, ensure_ascii=False, separators=(',', ':'))
-(ROOT / 'esp.json').write_text(ESPJ)
-print('especialistas:', ' · '.join(f'{k} {len(ESPC[k])}/{len(ESPS[k])}' for k in ESPK), '| KB:', round(len(ESPJ) / 1024, 1))
-for k in ESPK:
-    print(f'  {k}:', ', '.join(f'{x[0]} {x[2]}' for x in ESPC[k][:5]))
+_f = lambda v, d: None if v is None or pd.isna(v) else round(float(v), d)
+_i = lambda v: None if v is None or pd.isna(v) else int(round(float(v)))
+_pc = lambda v: None if v is None or pd.isna(v) else round(100 * float(v), 1)
+esp_out, ewritten = [], 0
+for k in EB['c']:
+    C = EB['c'][k]
+    C = C[C.index.isin(ids)].copy()
+    C['_rk'] = range(1, len(C) + 1)
+    C['_p'] = C.index.map(lambda p: _pos.get(p, ''))
+    C = C[(C['_rk'] <= 600) | (C.groupby('_p').cumcount() < 120)]
+    car = [[pid, int(r['_rk']), _f(r['v'], 3), _f(r['D'], 2), _f(r['PG'], 2), _f(r['TOT'], 2), _f(r.get('AC'), 2),
+            _f(r['pg'], 2 if k == 'ts' else 1), _i(r['tot']), _pc(r.get('pct')), _f(r.get('att'), 1), _i(r['n'])]
+           for pid, r in C.iterrows()]
+    S = EB['s'][k]
+    S = S[S.player_id.isin(ids)].copy()
+    S['_rk'] = range(1, len(S) + 1)
+    S = S[(S['_rk'] <= 250) | (S.groupby('pos').cumcount() < 40)]
+    sea = [[r['player_id'], int(r['_rk']), int(r['season']), str(r['team']), r['lg'], r['pos'], _f(r['v'], 3),
+            _f(r['D'], 2), _f(r['PG'], 2), _f(r['TOT'], 2), _f(r.get('AC'), 2),
+            _f(r['pg'], 2 if k == 'ts' else 1), _i(r['tot']), _pc(r.get('pct')), _f(r.get('att'), 1)]
+           for _, r in S.iterrows()]
+    txt = json.dumps({'n': [int(EB['c'][k].index.isin(ids).sum()), int(EB['s'][k].player_id.isin(ids).sum())],
+                      'c': car, 's': sea}, ensure_ascii=False, separators=(',', ':'))
+    f = ESPD / f'{k}.json'
+    if not f.exists() or f.read_text() != txt:
+        f.write_text(txt); ewritten += 1
+    esp_out.append(k)
+for f in ESPD.glob('*.json'):
+    if f.stem not in esp_out:
+        f.unlink()
+print('especialistas:', len(esp_out), 'disciplinas en esp/', f'({ewritten} actualizadas)', '| KB:',
+      round(sum(f.stat().st_size for f in ESPD.glob('*.json')) / 1024, 1))
 
 payload = {'f': FIELDS, 'd': data, 'sf': SFIELDS, 'sd': sdata, 'smin': SMIN, 'sn': int(len(T)),
            'yrs': yrs, 'ylive': LIVE, 'tms': tms, 'tfr': TFR, 'lgf': LGF, 'lgm': LGM,

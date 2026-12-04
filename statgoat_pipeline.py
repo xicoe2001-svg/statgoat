@@ -308,20 +308,34 @@ def careers(s):
 
 
 # ------------------------------------------------------------ especialistas
-# Pestaña Especialistas: un ranking por estadística, aparte del índice (no puntúa).
-# Cada estadística se pasa a z dentro de su temporada y liga contra los cualificados,
-# igual que el índice (recorte a ±4, ABA ×0,9), y la carrera se agrega con la misma
-# regla 40/40/20 sobre las temporadas de 1.000+ minutos.
+# Pestaña Especialistas: un ranking por disciplina, aparte del índice (no puntúa).
+# Cada disciplina tiene una sola nota en desviaciones hecha con varias partes:
+#   Dominio    z dentro de su temporada y liga contra los cualificados, como el índice
+#              (tope ±4, ABA ×0,9); en carrera, la regla 40/40/20
+#   Por partido  la media en bruto
+#   Total        el acumulado en bruto
+#   Acierto      el % en bruto (solo en triples, tiro libre y eficiencia), con un mínimo
+# Las partes en bruto se pasan a desviaciones por percentil (como el acumulado del índice)
+# y la nota final se vuelve a poner en desviaciones. Pesos: ESP_W.
 ESP_TOT = ['fga', 'x3pa', 'ft', 'fta', 'orb']
-ESP = ['pts', 'trb', 'ast', 'stl', 'blk', 'x3p', 'x3a', 'fta', 'ts', 'orb']
+ESP = ['pts', 'trb', 'ast', 'stl', 'blk', 'x3p', 'fta', 'ts', 'orb']
+ESP_W = {'D': 50, 'PG': 25, 'TOT': 25}
+ESP_W_SHOT = {'D': 40, 'PG': 20, 'TOT': 20, 'AC': 20}
+# acierto: (aciertos, intentos, mínimo en carrera, mínimo en una temporada, columna del mínimo)
+ESP_SHOT = {'x3p': ('x3p_tot', 'x3pa_tot', 250, 82, 'x3p_tot'),       # triples anotados
+            'fta': ('ft_tot', 'fta_tot', 1200, 125, 'ft_tot'),        # libres anotados
+            'ts': ('pts_tot', '_tsa2', 4000, 600, 'fga_tot')}         # tiros de campo intentados
 
 
 def specialists(s, qual):
-    """Columnas esp_<k> (z de la temporada) para cada estadística de ESP.
+    """Columnas por temporada para cada disciplina de ESP:
+    esp_<k>  z de la temporada (Dominio), espr_<k> lo que mide ese z, por partido,
+    espg_<k> la media por partido en bruto y espt_<k> el total de la temporada.
 
-    x3a y fta miden el acierto con volumen, como la Eficiencia del índice: triples (o
-    libres) por partido añadidos por tirar por encima del % de la liga ese año
-    = (aciertos - % liga x intentos) / partidos. ts = puntos añadidos por eficiencia."""
+    Dominio mide por partido: puntos, rebotes, asistencias, robos, tapones, triples
+    anotados y rebotes ofensivos. En tiro libre, los libres de más frente al % de la liga
+    ese año con los mismos intentos (cuántos libres tira depende de las faltas que recibe,
+    no de cómo tira). En eficiencia, los puntos añadidos por eficiencia del índice."""
     s = s.copy()
     g = s['g'].where(s['g'] > 0)
     key = [s['season'], s['lg']]
@@ -332,15 +346,18 @@ def specialists(s, qual):
               / s[a + '_tot'].where(ok).groupby(key).transform('sum').replace(0, np.nan))
         return (s[m + '_tot'] - lg * s[a + '_tot']) / g
 
+    s['_tsa2'] = 2 * (s['fga_tot'] + .44 * s['fta_tot'])
     raw = pd.DataFrame({'season': s['season'], 'lg': s['lg']})
-    for k in ['pts', 'trb', 'ast', 'stl', 'blk']:
-        raw[k] = s[k + '_per_game']
-    raw['x3p'] = s['x3p_tot'].where(s['x3pa_tot'].notna()) / g
-    raw['x3a'] = added('x3p', 'x3pa')
+    tot = {}
+    for k in ['pts', 'trb', 'ast', 'stl', 'blk', 'orb']:
+        tot[k] = s[k + '_tot']
+    tot['x3p'] = s['x3p_tot'].where(s['x3pa_tot'].notna())
+    tot['fta'] = s['ft_tot']
+    tot['ts'] = s['tsa'] * g                     # puntos añadidos por eficiencia en la temporada
+    for k in ESP:
+        raw[k] = tot[k] / g if k != 'ts' else s['tsa']
     raw['fta'] = added('ft', 'fta')
-    raw['ts'] = s['tsa']
-    raw['orb'] = s['orb_tot'] / g
-    # una liga-temporada sin el dato para nadie (triples antes de 1979-80 en la NBA) no cuenta
+    # una liga-temporada sin el dato para casi nadie (triples antes de 1979-80 en la NBA) no cuenta
     for k in ESP:
         has = raw[k].notna().groupby(key).transform('mean') > 0.5
         raw[k] = raw[k].where(has)
@@ -351,13 +368,16 @@ def specialists(s, qual):
         z[aba] = z[aba] * ABA_DISCOUNT
         s['esp_' + k] = z
         s['espr_' + k] = raw[k].values
+        has = raw[k].notna()
+        s['espt_' + k] = tot[k].where(has)
+        s['espg_' + k] = (tot[k] / g).where(has)
     return s
 
 
 def esp_careers(s):
-    """Carrera de cada estadística con la regla del índice: 40 % media de las 3 mejores
-    temporadas + 40 % media de las 7 mejores (las que faltan cuentan 0) + 20 % acumulado
-    llevado a la escala del pico por percentil. Solo temporadas de 1.000+ minutos."""
+    """Dominio de carrera de cada disciplina con la regla del índice: 40 % media de las 3
+    mejores temporadas + 40 % media de las 7 mejores (las que faltan cuentan 0) + 20 %
+    acumulado llevado a la escala del pico por percentil. Solo temporadas de 1.000+ minutos."""
     nd = NormalDist()
     c = s[s['countable']]
     out = None
@@ -378,6 +398,69 @@ def esp_careers(s):
         out = f if out is None else out.join(f, how='outer')
     return out
 
+
+def _rn(x):
+    """Percentil -> puntuación normal (como el acumulado del índice)."""
+    x = x.dropna()
+    nd = NormalDist()
+    r = x.rank(method='average').values
+    return pd.Series([nd.inv_cdf((v - 0.5) / len(x)) for v in r], index=x.index)
+
+
+def _zs(x):
+    x = x.dropna()
+    return (x - x.mean()) / x.std()
+
+
+def _esp_mix(parts, w):
+    """Nota de la disciplina: media ponderada de las partes (si falta el acierto, su peso
+    pasa a las demás, como en el índice) y otra vez en desviaciones."""
+    num = sum(parts[c].fillna(0) * wt for c, wt in w.items())
+    den = sum(parts[c].notna() * wt for c, wt in w.items())
+    v = num / den
+    return (v - v.mean()) / v.std()
+
+
+def esp_build(s, EC):
+    """Las dos listas de cada disciplina, carreras y temporadas, con la nota y sus partes.
+    Cuentan las temporadas cerradas (la de curso entra cuando acaba la liga regular)."""
+    done = s[~s['running']]
+    out = {'c': {}, 's': {}}
+    for k in ESP:
+        w = ESP_W_SHOT if k in ESP_SHOT else ESP_W
+        has = done['espr_' + k].notna()
+        d = done[has]
+        # carreras: todos los jugadores con al menos una temporada de 1.000+ minutos con el dato
+        ids = EC[k].dropna().index
+        gr = d.groupby('player_id')
+        G = gr['g'].sum().reindex(ids)
+        T = gr['espt_' + k].sum().reindex(ids)
+        C = pd.DataFrame({'D': _zs(EC.loc[ids, k]), 'PG': _rn(T / G), 'TOT': _rn(T),
+                          'pg': T / G, 'tot': T, 'n': EC.loc[ids, k + '_n']})
+        if k in ESP_SHOT:
+            mk, at, mn, _, mc = ESP_SHOT[k]
+            MK, AT, MC = gr[mk].sum().reindex(ids), gr[at].sum().reindex(ids), gr[mc].sum().reindex(ids)
+            pct = (MK / AT).where(AT > 0)
+            C['AC'] = _rn(pct.where(MC >= mn))
+            C['pct'] = pct
+            C['att'] = (gr['pts_tot'].sum().reindex(ids) if k == 'ts' else AT) / G
+        C['v'] = _esp_mix(C, w)
+        out['c'][k] = C.sort_values(['v', 'D'], ascending=False)
+        # temporadas: las de 1.000+ minutos con el dato
+        t = d[d['countable']].copy()
+        S = pd.DataFrame({'player_id': t['player_id'], 'season': t['season'], 'team': t['team'], 'lg': t['lg'],
+                          'pos': t['pos'].fillna('').astype(str).str.split('-').str[0],
+                          'D': _zs(t['esp_' + k]), 'PG': _rn(t['espg_' + k]), 'TOT': _rn(t['espt_' + k]),
+                          'pg': t['espg_' + k], 'tot': t['espt_' + k]})
+        if k in ESP_SHOT:
+            mk, at, _, mn, mc = ESP_SHOT[k]
+            pct = (t[mk] / t[at]).where(t[at] > 0)
+            S['AC'] = _rn(pct.where(t[mc] >= mn * t['season_g'].fillna(82) / 82))
+            S['pct'] = pct
+            S['att'] = (t['pts_tot'] if k == 'ts' else t[at]) / t['g']
+        S['v'] = _esp_mix(S, w)
+        out['s'][k] = S.sort_values(['v', 'D'], ascending=False)
+    return out
 
 # ---------------------------------------------------------------- principal
 def build():
@@ -462,7 +545,12 @@ if __name__ == '__main__':
     print('temporadas por equipo:', len(extra[-1]), '| sin franquicia:', int(extra[-1]['fr'].eq('').sum()))
     C.to_pickle(OUT / 'careers_raw.pkl')
     EC = esp_careers(s)
-    EC.to_pickle(OUT / 'esp_careers.pkl')
-    print('especialistas:', ' · '.join(f'{k} {int(EC[k].notna().sum())}' for k in ESP))
+    EB = esp_build(s, EC)
+    pd.to_pickle(EB, OUT / 'esp.pkl')
+    print('especialistas (carreras/temporadas):', ' · '.join(f"{k} {len(EB['c'][k])}/{len(EB['s'][k])}" for k in ESP))
+    for k in ESP:
+        top = EB['c'][k].head(6)
+        print(f'  {k}:', ', '.join(f"{C.set_index('player_id').at[p, 'player']} {v:.2f}" for p, v in top['v'].items()),
+              '| máx.', round(float(EB['c'][k]['v'].max()), 2), '/', round(float(EB['s'][k]['v'].max()), 2))
     print('player-seasons:', len(s), '| jugadores:', len(C))
     print(C.nlargest(15, 'IMPACTO_career')[['player', 'IMPACTO_career', 'PROD_career', 'seasons']].to_string())

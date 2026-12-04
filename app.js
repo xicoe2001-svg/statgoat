@@ -119,27 +119,28 @@ es:{
   gp:'PJ',
   tab_year:'Por temporada', tab_yearS:'Por año', hist:'histórico', ysel:'Temporada', liveTag:'en curso',
   tab_esp:'Especialistas',
-  esp:{k:{pts:'Puntos',trb:'Rebotes',ast:'Asistencias',stl:'Robos',blk:'Tapones',x3p:'Triples',x3a:'Tiro de 3',fta:'Tiro libre',ts:'Eficiencia',orb:'Rebote ofensivo'},
+  esp:{k:{pts:'Puntos',trb:'Rebotes',ast:'Asistencias',stl:'Robos',blk:'Tapones',x3p:'Triples',fta:'Tiro libre',ts:'Eficiencia',orb:'Rebote ofensivo'},
     v:{c:'Carreras',s:'Temporadas'},
-    d:{pts:'Puntos por partido.',
-       trb:'Rebotes por partido. Desde 1950-51.',
-       ast:'Asistencias por partido.',
-       stl:'Robos por partido. Desde 1973-74.',
-       blk:'Tapones por partido. Desde 1973-74.',
-       x3p:'Triples anotados por partido. Desde 1979-80 (ABA, 1967-68).',
-       x3a:'Acierto con volumen: triples de más por partido frente a un tirador con el % de la liga ese año y los mismos intentos. Desde 1979-80 (ABA, 1967-68).',
-       fta:'Acierto con volumen: tiros libres de más por partido frente a un tirador con el % de la liga ese año y los mismos intentos.',
-       ts:'Puntos por partido añadidos por eficiencia (True Shooting por encima de la liga, por sus intentos), como el bloque de Eficiencia.',
-       orb:'Rebotes ofensivos por partido. Desde 1973-74 (ABA, 1968-69).'},
-    howC:'Carrera con la regla del índice: 40 % sus 3 mejores temporadas, 40 % sus 7 mejores y 20 % el acumulado. No cambia la nota del índice.',
-    howS:'Temporadas de 1.000+ minutos. Tope de 4 desviaciones (93,6), como en el índice: entre las que llegan, ordena el número en bruto.',
-    thr:{c:'Media de carrera',s:'Esa temporada'}, thn:'Nota',
-    u:{pts:'pts',trb:'reb',ast:'ast',stl:'rob',blk:'tap',x3p:'triples',orb:'reb of',add:'de más/p',ts:'pts añadidos/p'}, pg:'/p', att:'intentos/p', sea:'temp.',
+    d:{pts:'Puntos.', trb:'Rebotes. Desde 1950-51.', ast:'Asistencias.', stl:'Robos. Desde 1973-74.', blk:'Tapones. Desde 1973-74.',
+       x3p:'Triples anotados y su acierto. Desde 1979-80 (ABA, 1967-68).',
+       fta:'Tiros libres anotados y su acierto. El dominio mide los libres de más frente al % de la liga ese año con los mismos intentos.',
+       ts:'Puntos añadidos por eficiencia (como el bloque de Eficiencia) y True Shooting.',
+       orb:'Rebotes ofensivos. Desde 1973-74 (ABA, 1968-69).'},
+    how:'Una nota por disciplina: 50\u00a0% dominio frente a su época, 25\u00a0% media por partido y 25\u00a0% total; en triples, tiro libre y eficiencia, 40/20/20 y 20\u00a0% acierto. Toca una fila para ver las partes. No cambia la nota del índice.',
+    thr:{c:'Carrera',s:'Esa temporada'}, thn:'Nota',
+    u:{pts:'pts',trb:'reb',ast:'ast',stl:'rob',blk:'tap',x3p:'triples',fta:'TL',orb:'reb of'}, pg:'/p', tot:'en total', add:'añadidos', sea:'temp.',
+    p:{D:'Dominio',PG:'Por partido',TOT:'Total',AC:'Acierto'},
+    pd:{c:'40 % sus 3 mejores temporadas, 40 % sus 7 mejores y 20 % el acumulado, frente a su época',s:'frente a los cualificados de esa temporada'},
+    ptot:{c:'en su carrera',s:'esa temporada'},
+    min:{c:{x3p:'250 triples anotados',fta:'1.200 libres anotados',ts:'4.000 tiros de campo intentados'},
+         s:{x3p:'82 triples anotados',fta:'125 libres anotados',ts:'600 tiros de campo intentados'}},
+    noAC:m=>`No cuenta: menos de ${m}. Su peso pasa a las demás partes.`,
+    formula:'Nota',
     count:(n,car)=>`${n} ${car?'jugadores':'temporadas de 1.000+ minutos'} con el dato`,
     inList:n=>`${n} en la lista`,
     none:car=>car?'No está en esta lista: salen los 600 primeros y los 120 primeros de cada posición.':'No está en esta lista: salen las 250 primeras temporadas y las 40 primeras de cada posición.',
     fail:'No se ha podido cargar la lista. Prueba a recargar la página.',
-    open:'Abrir ficha'},
+    open:'Abrir ficha', openS:'Abrir la temporada'},
   ycount:(a,b,y)=>`${a} de ${b} jugadores de ${y}`,
   ynote:n=>`Los ${n} jugadores con 1.000+ minutos esa temporada, en la misma escala que Mejores temporadas: un 90 vale lo mismo en cualquier año.`,
   ylive:(g,m,d)=>`En curso · ${g} partidos · actualizado el ${d}. Cuentan los jugadores con ${m}+ minutos (la parte proporcional de 1.000). De momento solo puntúan la liga regular y la previsión de Premios por el Jugador de la semana; Playoffs y Títulos entran cuando se jueguen y, mientras, su peso se reparte entre los demás. El primero marca 100. Cuando acabe la temporada pasa al histórico con sus playoffs y premios reales.`,
@@ -247,7 +248,7 @@ es:{
 </dl>
 <h3>LAS VISTAS DE LA WEB</h3><dl class="gl">
 <dt>Solo playoffs</dt><dd>En la pestaña Jugadores, el selector «Liga regular + playoffs / Solo playoffs» cambia de vista. En «Solo playoffs», Producción, Eficiencia, Impacto y Defensa se miden únicamente en playoffs: cada bloque es un 80 % su nivel en sus mejores 4.000 minutos de playoffs (los mismos que el bloque Playoffs, contraídos hacia la media si jugó poco) y un 20 % lo aportado por encima de la media en todos sus playoffs. Se suma Títulos, igual que en la vista normal. Playoffs y Premios no cuentan aquí (Premios es de liga regular). Entran los jugadores con 500 minutos de playoffs o más, y no hay bonus ni margen de puesto. En la ficha, el detalle enseña cada playoff con sus bloques y los minutos que cuentan.</dd>
-<dt>Especialistas</dt><dd>Un ranking por estadística, aparte del índice: no cambia la nota de nadie. Hay diez: puntos, rebotes, asistencias, robos, tapones, triples anotados, tiro de 3, tiro libre, eficiencia y rebote ofensivo, todas por partido. Cada temporada se pasa a desviaciones típicas frente a los cualificados de su liga ese año, igual que el índice (tope de ±4 y descuento del 10 % a la ABA). La carrera sigue la misma regla que los bloques: 40 % la media de sus 3 mejores temporadas de 1.000+ minutos, 40 % la de sus 7 mejores (las que faltan cuentan como 0) y 20 % el acumulado llevado a la escala del pico. El tiro de 3 y el tiro libre miden el acierto con volumen, como la Eficiencia: <code>(aciertos − % de la liga × intentos) / partidos</code>, los tiros de más frente a un tirador medio con los mismos intentos; así no gana quien mete 2 de 2. Eficiencia son los puntos añadidos por eficiencia del bloque de Eficiencia. Robos y tapones existen desde 1973-74, el rebote ofensivo desde 1973-74 (1968-69 en la ABA), los triples desde 1979-80 (1967-68 en la ABA) y los rebotes desde 1950-51; a quien jugó antes y después solo le cuentan las temporadas con el dato, y quien jugó solo antes no aparece en esa lista. No hay datos de mates. En Temporadas muchas llegan al tope de 4 desviaciones (nota 93,6); entre ellas ordena el número en bruto. La nota es la misma escala de la carta (50 la media, cada desviación unos 11 puntos). Se muestran los 600 primeros de cada lista y los 120 primeros de cada posición (250 y 40 en Temporadas).</dd>
+<dt>Especialistas</dt><dd>Un ranking por disciplina, aparte del índice: no cambia la nota de nadie. Hay nueve: puntos, rebotes, asistencias, robos, tapones, triples, tiro libre, eficiencia y rebote ofensivo. Cada una tiene una sola nota en desviaciones hecha con varias partes. <b>Dominio</b>: cada temporada se mide frente a los cualificados de su liga ese año, igual que el índice (tope de ±4 y descuento del 10 % a la ABA), y en carrera cuenta la misma regla que los bloques (40 % la media de sus 3 mejores temporadas de 1.000+ minutos, 40 % la de sus 7 mejores y 20 % el acumulado). <b>Por partido</b> y <b>Total</b>: la media y el acumulado en bruto. <b>Acierto</b> (solo en triples, tiro libre y eficiencia): el % en bruto, con un mínimo (en carrera, 250 triples, 1.200 libres o 4.000 tiros de campo intentados; en una temporada de 82 partidos, 82 triples, 125 libres o 600 tiros); por debajo no cuenta y su peso pasa a las demás partes. Las partes en bruto se pasan a desviaciones por percentil, como el acumulado del índice, para que un total enorme no se coma el resto; luego se suman con sus pesos y el resultado se vuelve a poner en desviaciones. Pesos: 50 % dominio, 25 % por partido y 25 % total; en las de tiro, 40/20/20 y 20 % acierto. En triples el dominio mide los anotados por partido; en tiro libre, los libres de más frente al % de la liga ese año con los mismos intentos (cuántos libres tira depende de las faltas que recibe, no de cómo tira), y en eficiencia, los puntos añadidos por eficiencia del bloque de Eficiencia. Ojo: las partes en bruto favorecen a cada época en lo suyo (los rebotes de los 60, cuando se jugaba más rápido y se fallaba más; los triples de ahora, cuando se tira mucho más); el dominio lo compensa solo en parte. Robos y tapones existen desde 1973-74, el rebote ofensivo desde 1973-74 (1968-69 en la ABA), los triples desde 1979-80 (1967-68 en la ABA) y los rebotes desde 1950-51: a quien jugó antes y después solo le cuentan las temporadas con el dato, y quien jugó solo antes no aparece. No hay datos de mates. La nota usa la escala de la carta (50 la media, cada desviación unos 11 puntos). Tocando una fila se ven las partes. Se muestran los 600 primeros de cada lista y los 120 primeros de cada posición (250 y 40 en Temporadas).</dd>
 <dt>Último partido</dt><dd>En la ficha de los jugadores de la temporada en curso sale su último partido: fecha, rival, resultado, minutos y sus números agrupados por bloque (Producción, Eficiencia, Impacto y Defensa), cada uno junto a su media de la temporada, más el Game Score, una valoración clásica de un solo partido. Sale de la ficha de cada partido en Basketball-Reference, que se publica nada más acabar y se lee cada día (los partidos de los últimos tres días que falten). Impacto se ve con el BPM del partido y su +/- (la diferencia de puntos con él en pista). Si una ficha no se puede leer, se recurre a comparar los totales de un día con los del anterior, y entonces no hay BPM ni +/-. Si su equipo ya ha jugado un partido cuya ficha Basketball-Reference aún no ha publicado, la web lo avisa y enseña el anterior como «Partido anterior». No cuenta en la nota.</dd>
 <dt>La carta</dt><dd>Al abrir un jugador o una temporada sale primero su carta: la nota y el puesto con tus pesos, y cada bloque de 0 a 99. Esa cifra no es un porcentaje ni una nota sobre 100: es la misma desviación del cálculo en otra escala, 50 + 10,9 × desviación. La media queda en 50, +1 en 61, +2 en 72, +3 en 83, +4 en 94 y +4,5 en 99 (por debajo, −1 en 39 y −2 en 28). Ningún bloque ha pasado nunca de +4,5, así que nadie queda cortado en 99: solo el mejor de la historia en cada bloque se acerca. Cada punto de la carta pesa lo mismo en la nota, esté donde esté: subir de 83 a 94 cuenta igual que de 50 a 61, aunque arriba haya muchos menos jugadores. La carta lleva el número entero; al tocar el bloque sale con un decimal. Por eso no se usa el porcentaje, que daría 99 a casi todas las estrellas y estiraría las diferencias pequeñas de la zona media. El porcentaje real sale al tocar el bloque: +1 supera a un 86 % de los jugadores, +2 a un 95 % y +3 a un 99 %. No cambia nada del cálculo. Al tocar un bloque, un gráfico de puntos lo sitúa frente a todos los jugadores (en la carta de una temporada, frente a todos los jugadores de ese año): cada punto es un jugador y la línea discontinua es la media; encima, a qué porcentaje de ellos supera. Debajo, el botón «Ver el cálculo y todas las estadísticas» abre todo el detalle.</dd>
 <dt>De dónde sale la nota</dt><dd>En la ficha de cada jugador, cada bloque se despliega: las temporadas que cuentan y sus estadísticas, el cálculo de carrera (40 % mejores 3, 40 % mejores 7, 20 % acumulado), sus playoffs eliminatoria a eliminatoria, cada anillo con su valor y los premios año a año. A la derecha de cada bloque, los puntos que aporta a su nota con los pesos que tengas puestos: el punto de partida (todos los bloques en 0) más esos aportes da su nota. En Mejores temporadas, la ficha hace lo mismo con un solo año: cada métrica con su valor, su z frente a su liga ese año, su peso y lo que aporta; los playoffs de ese año con su previsión; el anillo según su parte de las Win Shares del equipo, y los premios de esa temporada.</dd>
@@ -349,27 +350,28 @@ en:{
   gp:'GP',
   tab_year:'By season', tab_yearS:'By year', hist:'all-time', ysel:'Season', liveTag:'in progress',
   tab_esp:'Specialists',
-  esp:{k:{pts:'Points',trb:'Rebounds',ast:'Assists',stl:'Steals',blk:'Blocks',x3p:'Threes',x3a:'3-pt shooting',fta:'Free throws',ts:'Efficiency',orb:'Off. rebounds'},
+  esp:{k:{pts:'Points',trb:'Rebounds',ast:'Assists',stl:'Steals',blk:'Blocks',x3p:'Threes',fta:'Free throws',ts:'Efficiency',orb:'Off. rebounds'},
     v:{c:'Careers',s:'Seasons'},
-    d:{pts:'Points per game.',
-       trb:'Rebounds per game. Since 1950-51.',
-       ast:'Assists per game.',
-       stl:'Steals per game. Since 1973-74.',
-       blk:'Blocks per game. Since 1973-74.',
-       x3p:'Threes made per game. Since 1979-80 (ABA, 1967-68).',
-       x3a:'Accuracy with volume: extra threes per game compared with a shooter at the league’s percentage that year on the same attempts. Since 1979-80 (ABA, 1967-68).',
-       fta:'Accuracy with volume: extra free throws per game compared with a shooter at the league’s percentage that year on the same attempts.',
-       ts:'Points per game added by efficiency (True Shooting above the league’s, times his attempts), like the Efficiency block.',
-       orb:'Offensive rebounds per game. Since 1973-74 (ABA, 1968-69).'},
-    howC:'Career with the index rule: 40% his 3 best seasons, 40% his 7 best and 20% the cumulative. It doesn’t change the index score.',
-    howS:'Seasons of 1,000+ minutes. 4-deviation ceiling (93.6), as in the index: among those that reach it, the raw number decides.',
-    thr:{c:'Career average',s:'That season'}, thn:'Rating',
-    u:{pts:'pts',trb:'reb',ast:'ast',stl:'stl',blk:'blk',x3p:'3PM',orb:'oreb',add:'extra/g',ts:'pts added/g'}, pg:'/g', att:'att/g', sea:'seas.',
+    d:{pts:'Points.', trb:'Rebounds. Since 1950-51.', ast:'Assists.', stl:'Steals. Since 1973-74.', blk:'Blocks. Since 1973-74.',
+       x3p:'Threes made and accuracy. Since 1979-80 (ABA, 1967-68).',
+       fta:'Free throws made and accuracy. Dominance measures the extra free throws compared with the league’s percentage that year on the same attempts.',
+       ts:'Points added by efficiency (like the Efficiency block) and True Shooting.',
+       orb:'Offensive rebounds. Since 1973-74 (ABA, 1968-69).'},
+    how:'One rating per discipline: 50% dominance over his era, 25% per-game average and 25% total; in threes, free throws and efficiency, 40/20/20 and 20% accuracy. Tap a row to see the parts. It doesn’t change the index score.',
+    thr:{c:'Career',s:'That season'}, thn:'Rating',
+    u:{pts:'pts',trb:'reb',ast:'ast',stl:'stl',blk:'blk',x3p:'3PM',fta:'FTM',orb:'oreb'}, pg:'/g', tot:'total', add:'added', sea:'seas.',
+    p:{D:'Dominance',PG:'Per game',TOT:'Total',AC:'Accuracy'},
+    pd:{c:'40% his 3 best seasons, 40% his 7 best and 20% the cumulative, against his era',s:'against the qualified players of that season'},
+    ptot:{c:'in his career',s:'that season'},
+    min:{c:{x3p:'250 threes made',fta:'1,200 free throws made',ts:'4,000 field goal attempts'},
+         s:{x3p:'82 threes made',fta:'125 free throws made',ts:'600 field goal attempts'}},
+    noAC:m=>`Doesn’t count: fewer than ${m}. Its weight goes to the other parts.`,
+    formula:'Rating',
     count:(n,car)=>`${n} ${car?'players':'seasons of 1,000+ minutes'} with the stat`,
     inList:n=>`${n} in the list`,
     none:car=>car?'Not on this list: it shows the top 600 and the top 120 at each position.':'Not on this list: it shows the top 250 seasons and the top 40 at each position.',
     fail:'The list couldn’t be loaded. Try reloading the page.',
-    open:'Open card'},
+    open:'Open card', openS:'Open the season'},
   ycount:(a,b,y)=>`${a} of ${b} players in ${y}`,
   ynote:n=>`The ${n} players with 1,000+ minutes that season, on the same scale as Best seasons: a 90 means the same in any year.`,
   ylive:(g,m,d)=>`In progress · ${g} games · updated ${d}. Players with ${m}+ minutes count (the pro-rated share of 1,000). For now only the regular season and the Awards forecast from Player of the Week score; Playoffs and Titles come in once they are played and, meanwhile, their weight is spread over the rest. The leader scores 100. When the season ends it moves into history with its real playoffs and awards.`,
@@ -477,7 +479,7 @@ en:{
 </dl>
 <h3>THE VIEWS ON THE SITE</h3><dl class="gl">
 <dt>Playoffs only</dt><dd>On the Players tab, the “Regular season + playoffs / Playoffs only” switch changes the view. In “Playoffs only”, Production, Efficiency, Impact and Defense are measured only in the playoffs: each block is 80% his level over his best 4,000 playoff minutes (the same ones as the Playoffs block, shrunk towards the average if he played little) and 20% what he added above average over all his playoffs. Titles are added, as in the normal view. Playoffs and Awards don’t count here (Awards are regular-season). Players with 500+ playoff minutes are included, and there is no bonus or rank range. On the card, the details show each postseason with its blocks and the minutes that count.</dd>
-<dt>Specialists</dt><dd>One ranking per stat, separate from the index: it doesn’t change anyone’s score. There are ten: points, rebounds, assists, steals, blocks, threes made, 3-pt shooting, free throws, efficiency and offensive rebounds, all per game. Each season is turned into standard deviations against the qualified players of his league that year, just like the index (±4 ceiling and a 10% ABA discount). The career follows the same rule as the blocks: 40% the average of his 3 best seasons of 1,000+ minutes, 40% that of his 7 best (missing ones count as 0) and 20% the cumulative, mapped to the scale of the peak. 3-pt shooting and free throws measure accuracy with volume, like Efficiency: <code>(makes − league % × attempts) / games</code>, the extra shots made compared with an average shooter on the same attempts; that way 2-for-2 doesn’t win. Efficiency is the points added by efficiency from the Efficiency block. Steals and blocks exist since 1973-74, offensive rebounds since 1973-74 (1968-69 in the ABA), threes since 1979-80 (1967-68 in the ABA) and rebounds since 1950-51; for someone who played before and after, only the seasons with the stat count, and whoever played only earlier isn’t on that list. There is no dunk data. In Seasons many reach the 4-deviation ceiling (rating 93.6); among them, the raw number decides. The rating uses the card’s scale (50 the average, each deviation about 11 points). The top 600 of each list are shown, plus the top 120 at each position (250 and 40 in Seasons).</dd>
+<dt>Specialists</dt><dd>One ranking per discipline, separate from the index: it doesn’t change anyone’s score. There are nine: points, rebounds, assists, steals, blocks, threes, free throws, efficiency and offensive rebounds. Each has a single rating in standard deviations built from several parts. <b>Dominance</b>: each season is measured against the qualified players of his league that year, just like the index (±4 ceiling and a 10% ABA discount), and the career uses the same rule as the blocks (40% the average of his 3 best seasons of 1,000+ minutes, 40% that of his 7 best and 20% the cumulative). <b>Per game</b> and <b>Total</b>: the raw average and the raw cumulative. <b>Accuracy</b> (threes, free throws and efficiency only): the raw percentage, with a minimum (in a career, 250 threes, 1,200 free throws or 4,000 field goal attempts; in an 82-game season, 82 threes, 125 free throws or 600 field goal attempts); below it, it doesn’t count and its weight goes to the other parts. The raw parts are turned into standard deviations by percentile, like the index’s cumulative, so that a huge total doesn’t swallow the rest; then they are added with their weights and the result is put back into standard deviations. Weights: 50% dominance, 25% per game and 25% total; in the shooting ones, 40/20/20 and 20% accuracy. In threes, dominance measures threes made per game; in free throws, the extra free throws compared with the league’s percentage that year on the same attempts (how many free throws he takes depends on the fouls he draws, not on how he shoots), and in efficiency, the points added by efficiency from the Efficiency block. Note: the raw parts favor each era in its own thing (rebounds in the 60s, when the game was faster and more shots were missed; threes today, when far more are taken); dominance only partly offsets it. Steals and blocks exist since 1973-74, offensive rebounds since 1973-74 (1968-69 in the ABA), threes since 1979-80 (1967-68 in the ABA) and rebounds since 1950-51: for someone who played before and after, only the seasons with the stat count, and whoever played only earlier doesn’t appear. There is no dunk data. The rating uses the card’s scale (50 the average, each deviation about 11 points). Tap a row to see the parts. The top 600 of each list are shown, plus the top 120 at each position (250 and 40 in Seasons).</dd>
 <dt>Last game</dt><dd>The card of every current-season player shows his last game: date, opponent, result, minutes and his numbers grouped by block (Production, Efficiency, Impact and Defense), each next to his season average, plus the Game Score, a classic single-game rating. It comes from each game’s box score on Basketball-Reference, published right after the game and read every day (any games from the last three days still missing). Impact shows the game’s BPM and his +/- (the point difference with him on the court). If a box score can’t be read, it falls back to comparing one day’s totals with the previous one, and then there is no BPM or +/-. If his team has already played a game whose box score Basketball-Reference hasn’t published yet, the site says so and shows the earlier one as “Previous game”. It doesn’t count towards the score.</dd>
 <dt>The card</dt><dd>When you open a player or a season, his card comes first: score and rank with your weights, and each block from 0 to 99. That number is not a percentage or a score out of 100: it is the same standard deviation used in the calculation, on another scale, 50 + 10.9 × deviation. The average sits at 50, +1 at 61, +2 at 72, +3 at 83, +4 at 94 and +4.5 at 99 (below, −1 at 39 and −2 at 28). No block has ever gone beyond +4.5, so nobody gets cut off at 99: only the best in history in each block gets close. Every point on the card weighs the same in the score wherever it is: going from 83 to 94 counts as much as from 50 to 61, even though far fewer players are up there. The card shows whole numbers; tapping the block shows one decimal. That is why it doesn’t use percentages, which would give almost every star a 99 and stretch the small differences in the middle. The real percentage appears when you tap the block: +1 beats about 86% of players, +2 95% and +3 99%. It changes nothing in the calculation. Tapping a block opens a dot chart that places him against every player (on a season card, against every player that year): each dot is a player and the dashed line is the average; above it, the share of them he beats. Below it, the button “See the calculation and all the stats” opens every detail.</dd>
 <dt>Where the score comes from</dt><dd>On each player card, every block expands: the seasons that count and their stats, the career calculation (40% best 3, 40% best 7, 20% cumulative), his playoff runs one by one, every ring with its value and his awards year by year. Next to each block, the points it adds to his score with your current weights: the starting point (every block at 0) plus those points makes his score. In Best seasons, the card does the same for a single year: each metric with its value, its z against his league that year, its weight and what it adds; that year’s playoffs with their prediction; the ring by his share of the team’s Win Shares, and that season’s awards.</dd>
@@ -1627,69 +1629,95 @@ function detail(p,o){
   </div></td></tr>`;
 }
 
-/* ---------- pestaña Especialistas: un ranking por estadística, aparte del índice (esp.json) ---------- */
-// Carreras: [id, puesto, valor, c1, c2, temporadas con el dato]. Temporadas: [id, puesto, año, equipo, liga, posición, valor, c1, c2].
-// El valor está en desviaciones (como los bloques) y se enseña en la escala de la carta (RATE1).
-const ESPK=['pts','trb','ast','stl','blk','x3p','x3a','fta','ts','orb'];
-let ESPD=null, ESPL=null, ESPF=false, espK='pts', espV='c', eShown=CHUNK;
+/* ---------- pestaña Especialistas: un ranking por disciplina, aparte del índice (esp/<disciplina>.json) ---------- */
+// Cada disciplina: una nota en desviaciones hecha con Dominio (z frente a su época), Por partido y Total
+// (en bruto, pasados a desviaciones por percentil) y, en las de tiro, Acierto. Se enseña en la escala de la carta.
+const ESPK=['pts','trb','ast','stl','blk','x3p','fta','ts','orb'], ESHOT=['x3p','fta','ts'];
+const EW={D:50,PG:25,TOT:25}, EWS={D:40,PG:20,TOT:20,AC:20};
+const ESPC=new Map(), ESPD={}, ESPF={};
+let espK='pts', espV='c', eShown=CHUNK, openE=null;
 const PBYID=new Map(PALL.map(p=>[get(p,'id'),p])), ENAME=new Map();
 const enm=id=>{ const p=PBYID.get(id); return p?get(p,'n'):id; };
 const enorm=id=>{ if(!ENAME.has(id)) ENAME.set(id,norm(enm(id))); return ENAME.get(id); };
-function loadEsp(){
-  if(!ESPL) ESPL=fetch('esp.json').then(r=>r.ok?r.json():null).catch(()=>null).then(j=>{ ESPD=j; ESPF=!j; return j; });
-  return ESPL;
+function loadEsp(k){
+  if(!ESPC.has(k)) ESPC.set(k, fetch(`esp/${k}.json`).then(r=>r.ok?r.json():null).catch(()=>null).then(j=>{ ESPD[k]=j; ESPF[k]=!j; return j; }));
+  return ESPC.get(k);
 }
-// c1 = lo medido por partido (en tiro de 3, tiro libre y eficiencia, lo añadido frente a la liga); c2, c3 = contexto
-function espCell(k,c1,c2,c3){
-  const e=T().esp, f=(v,d=1)=>v==null?'—':nf(v,d).replace('.',T().dec), sg=(v,d)=>v==null?'—':(v>0?'+':v<0?'−':'')+f(Math.abs(v),d),
-    pct=v=>v==null?'—':LANG==='es'?f(v)+' %':f(v)+'%';
-  if(k==='x3a'||k==='fta') return `<b>${sg(c1,2)}</b> ${e.u.add}<small>${pct(c2)} · ${f(c3)} ${e.att}</small>`;
-  if(k==='ts') return `<b>${sg(c1,1)}</b> ${e.u.ts}<small>TS ${pct(c2)} · ${f(c3)} ${e.u.pts}${e.pg}</small>`;
-  if(k==='x3p') return `<b>${f(c1)}</b> ${e.u.x3p}${e.pg}<small>${pct(c2)}</small>`;
-  return `<b>${f(c1)}</b> ${e.u[k]}${e.pg}`;
+// fila -> objeto (carreras y temporadas tienen columnas distintas)
+const erow=(r,car)=>car?{id:r[0],rk:r[1],v:r[2],D:r[3],PG:r[4],TOT:r[5],AC:r[6],pg:r[7],tot:r[8],pct:r[9],att:r[10],n:r[11]}
+  :{id:r[0],rk:r[1],y:r[2],tm:r[3],lg:r[4],pos:r[5],v:r[6],D:r[7],PG:r[8],TOT:r[9],AC:r[10],pg:r[11],tot:r[12],pct:r[13],att:r[14]};
+const eNum=(v,d=1)=>v==null?'—':Number(v).toLocaleString(loc(),{minimumFractionDigits:d,maximumFractionDigits:d,useGrouping:true});
+const eSgn=(v,d=1)=>v==null?'—':(v>0?'+':v<0?'−':'')+eNum(Math.abs(v),d);
+const ePct=v=>v==null?'—':LANG==='es'?eNum(v)+' %':eNum(v)+'%';
+function espCell(k,o){
+  const e=T().esp;
+  if(k==='ts') return `<b>${ePct(o.pct)}</b> TS<small>${eSgn(o.pg,1)} ${e.add}${e.pg} · ${eSgn(o.tot,0)} ${e.tot}</small>`;
+  if(k==='x3p'||k==='fta') return `<b>${eNum(o.pg)}</b> ${e.u[k]}${e.pg}<small>${ePct(o.pct)} · ${eNum(o.tot,0)} ${e.tot}</small>`;
+  return `<b>${eNum(o.pg)}</b> ${e.u[k]}${e.pg}<small>${eNum(o.tot,0)} ${e.tot}</small>`;
+}
+// lo que se enseña de cada parte en bruto
+function espRaw(k,o,part,car){
+  const e=T().esp;
+  if(part==='D') return e.pd[car?'c':'s'];
+  if(part==='PG') return k==='ts'?`${eSgn(o.pg,1)} ${e.add}${e.pg}`:`${eNum(o.pg)} ${e.u[k]}${e.pg}`;
+  if(part==='TOT') return `${k==='ts'?eSgn(o.tot,0):eNum(o.tot,0)} ${e.ptot[car?'c':'s']}`;
+  const att=k==='ts'?'':` · ${eNum(o.att)} ${LANG==='es'?'intentos':'att'}${e.pg}`;
+  return o.AC==null?`${ePct(o.pct)}${att}. ${e.noAC(e.min[car?'c':'s'][k])}`:`${ePct(o.pct)}${k==='ts'?' TS':''}${att}`;
+}
+function espDetail(k,o,car){
+  const t=T(), e=t.esp, w={...(ESHOT.includes(k)?EWS:EW)};
+  if(o.AC==null) delete w.AC;
+  const tw=Object.values(w).reduce((a,b)=>a+b,0);
+  const parts=['D','PG','TOT',...(ESHOT.includes(k)?['AC']:[])].map(p=>{
+    const v=o[p], on=p in w, bw=v==null?0:Math.max(2,Math.min(100,(RATEC(v)-50)/49*100));
+    return `<div class="epr${on?'':' off'}"><span class="epl">${e.p[p]}${on?` <i>${Math.round(100*w[p]/tw)}${LANG==='es'?'\u00a0%':'%'}</i>`:''}</span>
+      <span class="ebar"><i style="width:${bw.toFixed(1)}%"></i></span><b class="epv">${v==null?'—':RATE1(v)}</b>
+      <span class="epx">${espRaw(k,o,p,car)}</span></div>`; }).join('');
+  const btn=car?`<button type="button" data-act="player" data-id="${o.id}">${e.open} ›</button>`
+               :`<button type="button" data-act="season" data-id="${o.id}" data-y="${o.y}">${e.openS} ›</button>`;
+  return `<tr class="det"><td colspan="4"><div class="epanel">${parts}
+    <p class="epf"><b>${e.formula} ${RATE1(o.v)}</b></p><div class="fbar">${btn}</div></div></td></tr>`;
 }
 function renderEsp(){
-  const t=T(), e=t.esp, car=espV==='c';
-  $('#espk').innerHTML=ESPK.map(k=>`<button type="button" data-k="${k}" aria-pressed="${k===espK}">${e.k[k]}</button>`).join('');
+  const t=T(), e=t.esp, car=espV==='c', k=espK;
+  $('#espk').innerHTML=ESPK.map(x=>`<button type="button" data-k="${x}" aria-pressed="${x===k}">${e.k[x]}</button>`).join('');
   $('#espv').innerHTML=['c','s'].map(v=>`<button type="button" data-v="${v}" aria-pressed="${v===espV}">${e.v[v]}</button>`).join('');
-  $('#espnote').innerHTML=`${e.d[espK]} ${car?e.howC:e.howS} <button type="button" class="lnk" data-open="how">${t.howto} ›</button>`;
-  if(!ESPD){
-    $('#tb').innerHTML=`<tr><td colspan="4"><p class="pnote">${ESPF?e.fail:t.card.dx.loading}</p></td></tr>`;
+  $('#espnote').innerHTML=`${e.d[k]} ${e.how} <button type="button" class="lnk" data-open="how">${t.howto} ›</button>`;
+  const D=ESPD[k];
+  if(!D){
+    $('#tb').innerHTML=`<tr><td colspan="4"><p class="pnote">${ESPF[k]?e.fail:t.card.dx.loading}</p></td></tr>`;
     $('#count').textContent=''; $('#more').hidden=true;
-    if(!ESPF) loadEsp().then(()=>{ if(mode==='esp') renderTable(); });
+    if(!ESPF[k]) loadEsp(k).then(()=>{ if(mode==='esp'&&espK===k) renderTable(); });
     return;
   }
-  const rows=(car?ESPD.c:ESPD.s)[espK]||[], N=((ESPD.n||{})[espK]||[0,0])[car?0:1];
-  const q=norm(query.trim()), isP=posF!=='all';
-  let list=rows.map(r=>({r}));
-  if(isP){ list=list.filter(o=>okPos(car?get(PBYID.get(o.r[0])||[],'pos'):o.r[5])); list.forEach((o,k)=>o.fp=k+1); }
-  if(q) list=list.filter(o=>enorm(o.r[0]).includes(q));
-  const ml=v=>Number(v).toLocaleString(loc(),{useGrouping:true});
+  const rows=(car?D.c:D.s)||[], N=(D.n||[0,0])[car?0:1];
+  const q=norm(query.trim()), isP=posF!=='all', ml=v=>Number(v).toLocaleString(loc(),{useGrouping:true});
+  let list=rows.map(r=>({o:erow(r,car)}));
+  if(isP){ list=list.filter(x=>okPos(car?get(PBYID.get(x.o.id)||[],'pos'):x.o.pos)); list.forEach((x,i)=>x.fp=i+1); }
+  if(q) list=list.filter(x=>enorm(x.o.id).includes(q));
   $('#count').textContent=e.count(ml(N),car)+(isP||q?' · '+e.inList(ml(list.length)):'');
   if(!list.length){
     $('#tb').innerHTML=`<tr><td colspan="4"><p class="pnote">${q?e.none(car):'—'}</p></td></tr>`;
     $('#more').hidden=true; return;
   }
-  $('#tb').innerHTML=list.slice(0,eShown).map(o=>{
-    const r=o.r, id=r[0], rk=r[1], v=car?r[2]:r[6], c=car?r.slice(3,6):r.slice(7,10);
-    const p=PBYID.get(id), w=Math.max(2,Math.min(100,(RATEC(v)-50)/49*100));
-    const sub=car?`${get(p||[],'y0')}–${get(p||[],'y1')} · ${r[6]} ${e.sea}${p&&get(p,'lg')==='ABA'?' · ABA':''}`
-                 :`${seasonLabel(r[2])} · ${r[3]}${r[4]==='ABA'?' · ABA':''}`;
-    return `<tr class="main" data-id="${id}"${car?'':` data-y="${r[2]}"`} title="${e.open}">
-      <td class="rk num">${isP?o.fp:rk}</td>
-      <td class="nm">${enm(id)}<small>${sub}${isP?` · #${rk} ${t.overall}`:''}</small></td>
-      <td class="rw"><div class="ew"><span class="ebar"><i style="width:${w.toFixed(1)}%"></i></span><span class="ev">${espCell(espK,...c)}</span></div></td>
-      <td class="sc num">${RATE1(v)}</td></tr>`;
+  $('#tb').innerHTML=list.slice(0,eShown).map(x=>{
+    const o=x.o, p=PBYID.get(o.id), key=car?o.id:o.id+'-'+o.y, op=openE===key, w=Math.max(2,Math.min(100,(RATEC(o.v)-50)/49*100));
+    const sub=car?`${get(p||[],'y0')}–${get(p||[],'y1')} · ${o.n} ${e.sea}${p&&get(p,'lg')==='ABA'?' · ABA':''}`
+                 :`${seasonLabel(o.y)} · ${o.tm}${o.lg==='ABA'?' · ABA':''}`;
+    return `<tr class="main${op?' open':''}" data-ek="${key}">
+      <td class="rk num">${isP?x.fp:o.rk}</td>
+      <td class="nm">${enm(o.id)}<small>${sub}${isP?` · #${o.rk} ${t.overall}`:''}</small></td>
+      <td class="rw"><div class="ew"><span class="ebar"><i style="width:${w.toFixed(1)}%"></i></span><span class="ev">${espCell(k,o)}</span></div></td>
+      <td class="sc num">${RATE1(o.v)}</td></tr>`+(op?espDetail(k,o,car):'');
   }).join('');
-  $('#tb').querySelectorAll('tr.main').forEach(tr=>tr.onclick=()=>{
-    if(tr.dataset.y) gotoSeason(tr.dataset.id,tr.dataset.y); else gotoPlayer(tr.dataset.id); });
+  $('#tb').querySelectorAll('tr.main').forEach(tr=>tr.onclick=()=>{ openE=openE===tr.dataset.ek?null:tr.dataset.ek; renderTable(); });
   $('#more').hidden=list.length<=eShown;
   $('#more').textContent=(car?t.more:t.smore)(ml(list.length-eShown));
 }
 $('#espk').addEventListener('click',ev=>{ const b=ev.target.closest('button[data-k]'); if(!b||b.dataset.k===espK) return;
-  espK=b.dataset.k; eShown=CHUNK; renderTable(); });
+  espK=b.dataset.k; eShown=CHUNK; openE=null; renderTable(); });
 $('#espv').addEventListener('click',ev=>{ const b=ev.target.closest('button[data-v]'); if(!b||b.dataset.v===espV) return;
-  espV=b.dataset.v; eShown=CHUNK; renderTable(); });
+  espV=b.dataset.v; eShown=CHUNK; openE=null; renderTable(); });
 $('#espnote').addEventListener('click',ev=>{ const b=ev.target.closest('[data-open]'); if(b) openInfo(b.dataset.open); });
 
 /* ---------- arranque ---------- */

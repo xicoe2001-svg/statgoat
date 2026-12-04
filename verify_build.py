@@ -208,6 +208,29 @@ top25 = set(zip(SF.head(25)['player_id'], SF.head(25)['season']))
 anc = {('jordami01', 1991), ('jamesle01', 2012), ('onealsh01', 2000), ('duncati01', 2003), ('olajuha01', 1994)}
 check(len(top25 & anc) >= 3, f'el top 25 de temporadas es plausible ({len(top25 & anc)}/5 anclas)')
 
+# Especialistas (esp/<disciplina>.json): nueve listas con anclas obvias arriba
+EK = ['pts', 'trb', 'ast', 'stl', 'blk', 'x3p', 'fta', 'ts', 'orb']
+ED = {}
+for k in EK:
+    f = ROOT / 'esp' / f'{k}.json'
+    ED[k] = json.loads(f.read_text()) if f.exists() else {}
+check(all(len(ED[k].get('c', [])) >= 500 and len(ED[k].get('s', [])) >= 200 for k in EK),
+      'especialistas: las nueve disciplinas en esp/ con carreras y temporadas')
+check(all('NaN' not in (ROOT / 'esp' / f'{k}.json').read_text() for k in EK if (ROOT / 'esp' / f'{k}.json').exists()),
+      'especialistas: sin NaN en esp/')
+if all(ED[k].get('c') for k in EK):
+    top = lambda k, n: {r[0] for r in ED[k]['c'][:n]}
+    check('curryst01' in top('x3p', 1) and top('x3p', 10) >= {'thompkl01', 'allenra02', 'hardeja01'}
+          and 'olajuha01' in top('blk', 5) and 'chambwi01' in top('trb', 3) and top('ast', 5) & {'stockjo01', 'paulch01', 'johnsma02'}
+          and 'jordami01' in top('pts', 3),
+          'especialistas: Curry 1.º en triples con Klay, Ray Allen y Harden en el top 10; Hakeem, Wilt, Stockton/Paul y Jordan arriba')
+    check(all(ED[k]['c'][i][1] < ED[k]['c'][i + 1][1] and ED[k]['c'][i][2] >= ED[k]['c'][i + 1][2]
+              for k in EK for i in range(len(ED[k]['c']) - 1)),
+          'especialistas: las listas van en orden de puesto y de nota')
+A = (ROOT / 'app.js').read_text()
+check('function renderEsp' in A and 'data-m="esp"' in (ROOT / 'head.html').read_text() and '<dt>Especialistas</dt>' in A
+      and '<dt>Specialists</dt>' in A, 'especialistas: pestaña, lógica y leyenda (ES y EN)')
+
 print('\nTop 25 de esta build:')
 for i, r in enumerate(R.head(25).itertuples(), 1):
     print(f'  {i:>2}. {r.player:<28} {r.STATGOAT:6.1f}')

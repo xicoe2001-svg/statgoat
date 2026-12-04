@@ -325,6 +325,49 @@ if len(_lv) and _gp.exists() and _tp.exists():
                                  (_tl.get(r['team'])))]
     print('último partido:', len(LGM), 'jugadores, el más reciente del', max((v[0] for v in LGM.values()), default='—'))
 
+# --------------------------------------------------- especialistas (esp/<disciplina>.json)
+# Un ranking por disciplina, aparte del índice (statgoat_pipeline.esp_build): la nota y sus
+# partes (Dominio, Por partido, Total y, en las de tiro, Acierto), en desviaciones, más los
+# números en bruto. Un archivo por disciplina que la web descarga al elegirla.
+# Carreras:   [id, puesto, nota, D, PG, TOT, AC, por partido, total, %, intentos/p, temporadas]
+# Temporadas: [id, puesto, año, equipo, liga, posición, nota, D, PG, TOT, AC, por partido, total, %, intentos/p]
+EB = pd.read_pickle(OUT / 'esp.pkl')
+ESPD = ROOT / 'esp'
+ESPD.mkdir(exist_ok=True)
+_pos = {p: str(v).split('-')[0] for p, v in R.set_index('player_id')['pos'].items()}
+_f = lambda v, d: None if v is None or pd.isna(v) else round(float(v), d)
+_i = lambda v: None if v is None or pd.isna(v) else int(round(float(v)))
+_pc = lambda v: None if v is None or pd.isna(v) else round(100 * float(v), 1)
+esp_out, ewritten = [], 0
+for k in EB['c']:
+    C = EB['c'][k]
+    C = C[C.index.isin(ids)].copy()
+    C['_rk'] = range(1, len(C) + 1)
+    C['_p'] = C.index.map(lambda p: _pos.get(p, ''))
+    C = C[(C['_rk'] <= 600) | (C.groupby('_p').cumcount() < 120)]
+    car = [[pid, int(r['_rk']), _f(r['v'], 3), _f(r['D'], 2), _f(r['PG'], 2), _f(r['TOT'], 2), _f(r.get('AC'), 2),
+            _f(r['pg'], 2 if k == 'ts' else 1), _i(r['tot']), _pc(r.get('pct')), _f(r.get('att'), 1), _i(r['n'])]
+           for pid, r in C.iterrows()]
+    S = EB['s'][k]
+    S = S[S.player_id.isin(ids)].copy()
+    S['_rk'] = range(1, len(S) + 1)
+    S = S[(S['_rk'] <= 250) | (S.groupby('pos').cumcount() < 40)]
+    sea = [[r['player_id'], int(r['_rk']), int(r['season']), str(r['team']), r['lg'], r['pos'], _f(r['v'], 3),
+            _f(r['D'], 2), _f(r['PG'], 2), _f(r['TOT'], 2), _f(r.get('AC'), 2),
+            _f(r['pg'], 2 if k == 'ts' else 1), _i(r['tot']), _pc(r.get('pct')), _f(r.get('att'), 1)]
+           for _, r in S.iterrows()]
+    txt = json.dumps({'n': [int(EB['c'][k].index.isin(ids).sum()), int(EB['s'][k].player_id.isin(ids).sum())],
+                      'c': car, 's': sea}, ensure_ascii=False, separators=(',', ':'))
+    f = ESPD / f'{k}.json'
+    if not f.exists() or f.read_text() != txt:
+        f.write_text(txt); ewritten += 1
+    esp_out.append(k)
+for f in ESPD.glob('*.json'):
+    if f.stem not in esp_out:
+        f.unlink()
+print('especialistas:', len(esp_out), 'disciplinas en esp/', f'({ewritten} actualizadas)', '| KB:',
+      round(sum(f.stat().st_size for f in ESPD.glob('*.json')) / 1024, 1))
+
 payload = {'f': FIELDS, 'd': data, 'sf': SFIELDS, 'sd': sdata, 'smin': SMIN, 'sn': int(len(T)),
            'yrs': yrs, 'ylive': LIVE, 'tms': tms, 'tfr': TFR, 'lgf': LGF, 'lgm': LGM,
            'e': {'y0': ERA0, 'f': EF, 'd': edata, 'x': xdata, 'sn': int((T['season'] >= ERA0).sum())},

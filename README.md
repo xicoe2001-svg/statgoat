@@ -107,6 +107,8 @@ El glosario completo, la infografía de épocas y las fuentes están en el botó
 
 **Playoffs:** cada postemporada se mide en z-score contra los jugadores de esa misma postemporada (producción, eficiencia e impacto). El bloque combina el nivel en sus mejores 4.000 minutos de playoffs (80 %) y el volumen de Win Shares (20 %). Con pocos minutos de playoffs, el nivel se acerca a lo que predice su temporada regular. El plus de playoffs —si crece o se encoge frente a su liga regular de ese mismo año— se muestra en la ficha pero no puntúa: el nivel ya lo recoge, y sumarlo aparte castigaba a quien hacía una gran liga regular.
 
+**Especialistas:** cuarta pestaña, un ranking por disciplina aparte del índice (no cambia la nota). Nueve disciplinas: puntos, rebotes, asistencias, robos, tapones, triples, tiro libre, eficiencia y rebote ofensivo. Cada una tiene una sola nota en desviaciones hecha con Dominio (z dentro de su temporada y liga contra los cualificados, tope ±4, ABA ×0,9; en carrera, la regla 40/40/20), Por partido y Total (en bruto, pasados a desviaciones por percentil) y, en las de tiro, Acierto (% en bruto con un mínimo de intentos; por debajo su peso pasa a las demás partes). Pesos 50/25/25, y 40/20/20/20 en las de tiro (`ESP_W` y `ESP_W_SHOT`). Todo en `specialists`, `esp_careers` y `esp_build` de `statgoat_pipeline.py`. Vista Carreras o Temporadas; al tocar una fila se ven las partes. `export_web.py` escribe `esp/<disciplina>.json` (los 600 primeros de cada lista y los 120 de cada posición; 250 y 40 en temporadas), que la web descarga al elegir la disciplina. Enlace: `?t=x&st=<disciplina>&sv=s`.
+
 **Límite:** antes de 1974 no hay BPM, y antes de 1952 no hay minutos. A cada jugador se le mide con lo que su época registró.
 
 ## Fuentes

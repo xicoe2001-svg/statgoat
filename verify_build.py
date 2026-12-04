@@ -208,6 +208,25 @@ top25 = set(zip(SF.head(25)['player_id'], SF.head(25)['season']))
 anc = {('jordami01', 1991), ('jamesle01', 2012), ('onealsh01', 2000), ('duncati01', 2003), ('olajuha01', 1994)}
 check(len(top25 & anc) >= 3, f'el top 25 de temporadas es plausible ({len(top25 & anc)}/5 anclas)')
 
+# Especialistas (esp.json): diez listas con anclas obvias arriba
+ESPF = ROOT / 'esp.json'
+ED = json.loads(ESPF.read_text()) if ESPF.exists() else {}
+EK = ['pts', 'trb', 'ast', 'stl', 'blk', 'x3p', 'x3a', 'fta', 'ts', 'orb']
+check(ED.get('k') == EK and all(len(ED['c'].get(k, [])) >= 500 and len(ED['s'].get(k, [])) >= 200 for k in EK),
+      'especialistas: esp.json con las diez listas de carreras y temporadas')
+check(ESPF.exists() and 'NaN' not in ESPF.read_text(), 'especialistas: sin NaN en esp.json')
+if ED.get('c'):
+    top = lambda k, n: {r[0] for r in ED['c'][k][:n]}
+    check('curryst01' in top('x3p', 1) and 'curryst01' in top('x3a', 3) and 'olajuha01' in top('blk', 5)
+          and 'chambwi01' in top('trb', 5) and top('ast', 10) & {'stockjo01', 'paulch01', 'johnsma02'}
+          and top('pts', 5) & {'jordami01', 'chambwi01'},
+          'especialistas: Curry 1.º en triples, Hakeem top 5 en tapones, Wilt top 5 en rebotes, Jordan o Wilt top 5 en puntos')
+    check(all(ED['c'][k][i][1] < ED['c'][k][i + 1][1] for k in EK for i in range(len(ED['c'][k]) - 1)),
+          'especialistas: las listas van en orden de puesto')
+A = (ROOT / 'app.js').read_text()
+check('function renderEsp' in A and 'data-m="esp"' in (ROOT / 'head.html').read_text() and '<dt>Especialistas</dt>' in A
+      and '<dt>Specialists</dt>' in A, 'especialistas: pestaña, lógica y leyenda (ES y EN)')
+
 print('\nTop 25 de esta build:')
 for i, r in enumerate(R.head(25).itertuples(), 1):
     print(f'  {i:>2}. {r.player:<28} {r.STATGOAT:6.1f}')

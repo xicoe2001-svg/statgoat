@@ -146,7 +146,9 @@ es:{
   ynote:n=>`Los ${n} jugadores con 1.000+ minutos esa temporada, en la misma escala que Mejores temporadas: un 90 vale lo mismo en cualquier año.`,
   ylive:(g,m,d)=>`En curso · ${g} partidos · actualizado el ${d}. Cuentan los jugadores con ${m}+ minutos (la parte proporcional de 1.000). De momento solo puntúan la liga regular y la previsión de Premios por el Jugador de la semana; Playoffs y Títulos entran cuando se jueguen y, mientras, su peso se reparte entre los demás. El primero marca 100. Cuando acabe la temporada pasa al histórico con sus playoffs y premios reales.`,
   yfilters:{all:'Todos',ring:'Con anillo',noring:'Sin anillo',mvp:'MVP'},
-  sd:{rs:'LIGA REGULAR',po:'PLAYOFFS',aw:'PREMIOS',none:'No jugó playoffs ese año.',noneLive:'Los playoffs aún no se han jugado.',games:'PARTIDOS',ppg:'PUNTOS',mvpv:'de los votos',anba:'ALL-NBA',as:'ALL-STAR',ring:'ANILLO',fmvp:'MVP FINALES',yes:'Sí',no:'No',
+  sd:{min:'MINUTOS',fg:'TIROS DE CAMPO',x3:'TRIPLES',ft:'TIROS LIBRES',ws:'WIN SHARES',adef:'ALL-DEFENSIVE',of:'of.',df:'def.',pgs:'por partido',
+    tierAD:['No','1.er quinteto','2.º quinteto'],
+    rs:'LIGA REGULAR',po:'PLAYOFFS',aw:'PREMIOS',none:'No jugó playoffs ese año.',noneLive:'Los playoffs aún no se han jugado.',games:'PARTIDOS',ppg:'PUNTOS',mvpv:'de los votos',anba:'ALL-NBA',as:'ALL-STAR',ring:'ANILLO',fmvp:'MVP FINALES',yes:'Sí',no:'No',
       note:n=>`Desviaciones típicas frente a las ${n} temporadas medibles desde 1951-52, con los pesos que tengas puestos.`},
   cr_h:'Fuentes y atribución',
   cr_br_h:'Basketball-Reference · temporada regular',
@@ -381,7 +383,9 @@ en:{
   ynote:n=>`The ${n} players with 1,000+ minutes that season, on the same scale as Best seasons: a 90 means the same in any year.`,
   ylive:(g,m,d)=>`In progress · ${g} games · updated ${d}. Players with ${m}+ minutes count (the pro-rated share of 1,000). For now only the regular season and the Awards forecast from Player of the Week score; Playoffs and Titles come in once they are played and, meanwhile, their weight is spread over the rest. The leader scores 100. When the season ends it moves into history with its real playoffs and awards.`,
   yfilters:{all:'All',ring:'Champions',noring:'No title',mvp:'MVP'},
-  sd:{rs:'REGULAR SEASON',po:'PLAYOFFS',aw:'AWARDS',none:'No playoffs that year.',noneLive:'The playoffs haven’t been played yet.',games:'GAMES',ppg:'POINTS',mvpv:'vote share',anba:'ALL-NBA',as:'ALL-STAR',ring:'TITLE',fmvp:'FINALS MVP',yes:'Yes',no:'No',
+  sd:{min:'MINUTES',fg:'FIELD GOALS',x3:'3-POINTERS',ft:'FREE THROWS',ws:'WIN SHARES',adef:'ALL-DEFENSIVE',of:'off.',df:'def.',pgs:'per game',
+    tierAD:['No','1st team','2nd team'],
+    rs:'REGULAR SEASON',po:'PLAYOFFS',aw:'AWARDS',none:'No playoffs that year.',noneLive:'The playoffs haven’t been played yet.',games:'GAMES',ppg:'POINTS',mvpv:'vote share',anba:'ALL-NBA',as:'ALL-STAR',ring:'TITLE',fmvp:'FINALS MVP',yes:'Yes',no:'No',
       note:n=>`Standard deviations against the ${n} measurable seasons since 1951-52, with the weights you have set.`},
   cr_h:'Sources and attribution',
   cr_br_h:'Basketball-Reference · regular season',
@@ -1223,8 +1227,35 @@ function spanel(r,k,det){
   }
   return '';
 }
+// estadísticas completas de una temporada (liga regular y playoffs), con lo que trae det/<id>.json
+function fillSeasonStats(id,y,lg,det){
+  const t=T(), d=t.sd, c=t.card, y0=+y;
+  const sh=(m,a,g)=>m==null||!a?'—':`${pc(m/a)} <small>(${nf(m/g)}/${nf(a/g)} ${d.pgs})</small>`;
+  const kv=rows=>rows.filter(x=>x[1]!=null).map(x=>`<dt>${x[0]}</dt><dd>${x[1]}</dd>`).join('');
+  const rs=document.querySelector(`[data-sfill="rs"][data-id="${id}"][data-y="${y}"]`);
+  const x=(det&&det.s||[]).find(q=>q[0]===y0&&q[2]===lg)||(det&&det.s||[]).find(q=>q[0]===y0);
+  if(rs&&x&&x.length>=52){
+    const g=x[3], dr=x[41], of=x[50];
+    rs.innerHTML=kv([[T().posLab,rs.querySelector('dd')?rs.querySelector('dd').textContent:'—'],
+      [d.games,x[3]==null?'—':mil(x[3])],[d.min,nf(x[42])],
+      [c.pts,nf(x[10])],[c.reb,nf(x[11])+(of!=null&&dr!=null?` <small>(${nf(of)} ${d.of} · ${nf(dr)} ${d.df})</small>`:'')],
+      [c.ast,nf(x[12])],[c.stl,nf(x[13])],[c.blk,nf(x[14])],[c.tov,nf(x[43])],
+      [d.fg,sh(x[44],x[45],g)],[d.x3,sh(x[46],x[47],g)],[d.ft,sh(x[48],x[49],g)],
+      ['TS%',pc(x[15])],['PER',nf(x[18])],['BPM',nf(x[20])],[d.ws,nf(x[51])]]);
+  }
+  const po=document.querySelector(`[data-sfill="po"][data-id="${id}"][data-y="${y}"]`);
+  const q=(det&&det.po||[]).find(r=>r[0]===y0);
+  if(po&&q&&q.length>=24){
+    const g=q[2];
+    po.innerHTML=`<dl class="kv">${kv([[d.games,g==null?'—':mil(g)],[d.min,g&&q[3]!=null?nf(q[3]/g):'—'],
+      [c.pts,nf(q[4])],[c.reb,nf(q[5])],[c.ast,nf(q[6])],[c.stl,nf(q[15])],[c.blk,nf(q[16])],
+      [d.fg,sh(q[17],q[18],g)],[d.x3,sh(q[19],q[20],g)],[d.ft,sh(q[21],q[22],g)],
+      ['TS%',pc(q[23])],['BPM',nf(q[7])],[d.ws,nf(q[8])]])}</dl>`;
+  }
+}
 function sdetail(r,o){
   const t=T(), d=t.sd, c=t.card, g=k=>sg(r,k);
+  loadDet(g('id')).then(det=>fillSeasonStats(g('id'),g('y'),g('lg'),det));
   const yn=v=>v?d.yes:d.no;
   const po=g('pog')?`<dl class="kv"><dt>${d.games}</dt><dd>${g('pog')}</dd><dt>${d.ppg}</dt><dd>${nf(g('popg'))}</dd></dl>`
                    :`<p class="pnote" style="margin-top:0">${g('live')?d.noneLive:d.none}</p>`;
@@ -1236,15 +1267,16 @@ function sdetail(r,o){
     ${moreBtn()}
     <div class="dfull"${FULLD?'':' hidden'}>
     ${sblocks(r,o)}
-    <div class="card"><h4>${d.rs}</h4><dl class="kv">
+    <div class="card"><h4>${d.rs}</h4><dl class="kv" data-sfill="rs" data-id="${g('id')}" data-y="${g('y')}">
       <dt>${T().posLab}</dt><dd>${T().posOne[g('pos')]||'—'}</dd>
       <dt>${c.pts}</dt><dd>${nf(g('ppg'))}</dd><dt>${c.reb}</dt><dd>${nf(g('rpg'))}</dd><dt>${c.ast}</dt><dd>${nf(g('apg'))}</dd>
       <dt>${c.stl}</dt><dd>${nf(g('spg'))}</dd><dt>${c.blk}</dt><dd>${nf(g('bpg'))}</dd>
       <dt>TS%</dt><dd>${pc(g('ts'))}</dd><dt>PER</dt><dd>${nf(g('per'))}</dd><dt>BPM</dt><dd>${nf(g('bpm'))}</dd></dl></div>
-    <div class="card"><h4>${d.po}</h4>${po}</div>
+    <div class="card"><h4>${d.po}</h4><div data-sfill="po" data-id="${g('id')}" data-y="${g('y')}">${po}</div></div>
     <div class="card"><h4>${d.aw}</h4><dl class="kv">
       <dt>MVP</dt><dd>${yn(g('mvp'))} <small>(${nf(g('mvps'),2)} ${d.mvpv})</small></dd>
-      <dt>DPOY</dt><dd>${yn(g('dpoy'))}</dd><dt>${d.anba}</dt><dd>${g('anba')||'—'}</dd><dt>${d.as}</dt><dd>${yn(g('as'))}</dd>
+      <dt>DPOY</dt><dd>${g('y')<1983?'—':yn(g('dpoy'))}</dd><dt>${d.adef}</dt><dd>${g('y')<1969?'—':d.tierAD[g('adt')||0]}</dd>
+      <dt>${d.anba}</dt><dd>${g('anba')?c.dx.tier[{'1st':1,'2nd':2,'3rd':3}[g('anba')]]||g('anba'):'—'}</dd><dt>${d.as}</dt><dd>${yn(g('as'))}</dd>
       <dt>${d.ring}</dt><dd>${yn(g('champ'))}</dd><dt>${d.fmvp}</dt><dd>${yn(g('fmvp'))}</dd></dl></div>
     </div>
     ${fend()}

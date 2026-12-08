@@ -447,7 +447,16 @@ def det_row(r):
             rn(r.per, 1), rn(r.ws_48, 3), rn(r.bpm, 1),
             rn(r.dbpm, 1), rn(r.dws_48, 3), rn(r.stl_percent, 1), rn(r.blk_percent, 1), rn(r.drb_percent, 1),
             *[rn(getattr(r, c)) for c in ZC],
-            rn(_drb_pg(r), 1)]
+            rn(_drb_pg(r), 1),
+            # 42-51: minutos y pérdidas por partido, tiros (totales: aciertos e intentos), rebotes ofensivos y WS
+            rn(getattr(r, 'mp_per_game', None), 1), rn(getattr(r, 'tov_per_game', None), 1),
+            *[rn(getattr(r, c + '_tot', None), 0) for c in ['fg', 'fga', 'x3p', 'x3pa', 'ft', 'fta']],
+            rn(_pg(r, 'orb_tot'), 1), rn(getattr(r, 'ws', None), 1)]
+
+
+def _pg(r, c):
+    v, g = getattr(r, c, None), getattr(r, 'g', None)
+    return None if v is None or not g or pd.isna(v) or pd.isna(g) else v / g
 
 
 def _drb_pg(r):
@@ -493,7 +502,10 @@ for pid in R['player_id']:
         d['po'] = [[int(r.season), str(r.team), rn(r.g, 0), rn(r.mp, 0), rn(r.pts_pg, 1), rn(r.trb_pg, 1),
                     rn(r.ast_pg, 1), rn(r.bpm, 1), rn(r.ws_f, 1), rn(r.PO_SEASON),
                     # vista 'Solo playoffs': bloques de ese playoff y minutos que cuentan en sus mejores 4.000
-                    rn(r.PO_PROD), rn(r.PO_EFIC), rn(r.PO_IMP), rn(r.PO_DEF), rn(r.take, 0)] for r in pp.itertuples()]
+                    rn(r.PO_PROD), rn(r.PO_EFIC), rn(r.PO_IMP), rn(r.PO_DEF), rn(r.take, 0),
+                    # 15-23: robos y tapones por partido, tiros (aciertos e intentos) y TS%
+                    rn(r.stl_pg, 1), rn(r.blk_pg, 1), *[rn(getattr(r, c), 0) for c in ['fg', 'fga', 'x3p', 'x3pa', 'ft', 'fta']],
+                    rn(r.ts_percent, 3)] for r in pp.itertuples()]
         q = RI.loc[pid]
         d['pq'] = [rn(q['Q_peak']), rn(q['po_prior']), rn(q['po_quality']), rn(q['po_wp'], 0), rn(q['po_ws_f'], 1)]
     rg = g_rg.get(pid)

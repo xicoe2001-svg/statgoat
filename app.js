@@ -71,6 +71,7 @@ es:{
     ts:v=>`Su TS% fue ${v}; los puntos añadidos son (su TS% − el de su liga) × sus intentos por partido.`,
     tov:'En pérdidas el z va con el signo cambiado: perder menos balones que su liga suma.',
     def:(t,dp)=>`El bloque de defensa es 75 % este valor y 25 % el reconocimiento defensivo de ese año: All-Defense ${t} · votos al DPOY ${dp}.`,
+    defPG:(s,b,d)=>`Por partido: ${s} robos · ${b} tapones · ${d} rebotes defensivos.`,
     po:(z,e,m,l,w)=>`Nivel en estos playoffs: ${z} (contra los jugadores de esos mismos playoffs). Previsión por su liga regular de ese año: ${e}. Nivel que cuenta, más cerca del real cuanto más jugó (${m} minutos; con 600 pesarían igual el real y la previsión): ${l} (80 %). Win Shares en estos playoffs: ${w} (20 %).`,
     poNone:e=>`No jugó playoffs ese año: cuenta su previsión por la liga regular (${e}) y 0 Win Shares.`,
     ring:(sh,v,f)=>`Campeón. Generó el ${sh} de las Win Shares de su equipo en esos playoffs, así que el anillo vale ${v} (70 %). MVP de las Finales: ${f} (30 %).`,
@@ -158,13 +159,15 @@ es:{
   lg_attr:'<b>Atribución.</b> Los datos originales conservan sus licencias de origen. Si reutilizas este índice, cita Basketball-Reference.',
   lg_aff:'<b>Sin afiliación.</b> STATGOAT no está afiliado ni respaldado por la NBA, la NBPA ni Basketball-Reference.',
   lg_war:'<b>Sin garantía.</b> Esto es un análisis histórico bajo una ponderación concreta. No es una predicción, ni una recomendación de apuestas, ni una verdad establecida.',
-  pc:{ovr:'NOTA',poLine:(g,m)=>`Playoffs: ${g} partidos · ${m} min`,ponote:'Vista «Solo playoffs»: cada bloque, de 0 a 99 (50 la media, +4,5 = 99), medido solo en playoffs frente a los jugadores con 500+ minutos de playoffs. Playoffs y Premios no cuentan en esta vista. Toca un bloque para ver dónde queda frente a todos.',mean:'media',open:'Abrir',better:x=>`mejor que el ${x}`,best:'el mejor de todos',tie:x=>`en el valor más bajo, con el ${x} de los jugadores`,tap:'Cada punto es un jugador; la línea, la media. Toca un punto para ver quién es.',
+  pc:{ovr:'NOTA',line:['PTS','REB','AST','ROB','TAP'],pgRS:'Por partido · liga regular',pgPO:'Por partido · playoffs',pgS:'Por partido',poLine:(g,m)=>`Playoffs: ${g} partidos · ${m} min`,ponote:'Vista «Solo playoffs»: cada bloque, de 0 a 99 (50 la media, +4,5 = 99), medido solo en playoffs frente a los jugadores con 500+ minutos de playoffs. Playoffs y Premios no cuentan en esta vista. Toca un bloque para ver dónde queda frente a todos.',mean:'media',open:'Abrir',better:x=>`mejor que el ${x}`,best:'el mejor de todos',tie:x=>`en el valor más bajo, con el ${x} de los jugadores`,tap:'Cada punto es un jugador; la línea, la media. Toca un punto para ver quién es.',
     npts:(n,y)=>y?`${mil(n)} jugadores de ${seasonLabel(y)}`:`${mil(n)} jugadores`,
     hint:'Toca un bloque para ver dónde queda frente a todos los demás.',more:'Ver el cálculo y todas las estadísticas ▼',less:'Ocultar el detalle ▲',
     note:'Cada bloque, de 0 a 99. No es un porcentaje ni una nota sobre 100: es la misma desviación del cálculo en otra escala. 50 es la media, cada desviación vale 10,9 puntos y +4,5 es 99. La nota y el puesto son los de la clasificación con tus pesos. Toca un bloque para ver dónde queda frente a todos los jugadores y a qué porcentaje supera.',
     snote:'Cada bloque, de 0 a 99, en la misma escala que la carta de los jugadores: no es un porcentaje, es la desviación (50 la media, +4,5 = 99). La nota y el puesto son los de Mejores temporadas con tus pesos. Toca un bloque para compararlo con todos los jugadores de esa temporada.',
-    hon:{ring:n=>n===1?'1 anillo':n+' anillos',fmvp:n=>n+' MVP de las Finales',mvp:n=>n+' MVP',dpoy:n=>n+' DPOY',ast:n=>n+' All-Star'},
-    shon:{champ:'Campeón',fmvp:'MVP de las Finales',mvp:'MVP',dpoy:'DPOY',as:'All-Star',anba:t=>'All-NBA '+({'1st':'1.º','2nd':'2.º','3rd':'3.º'}[t]||t)},
+    hon:{ring:n=>n===1?'1 anillo':n+' anillos',fmvp:n=>n+' MVP de las Finales',mvp:n=>n+' MVP',dpoy:n=>n+' DPOY',ast:n=>n+' All-Star',
+      adef:(n,n1)=>`${n} ${n===1?'quinteto defensivo':'quintetos defensivos'}${n1?` (${n1} ${n1===1?'primero':'primeros'})`:''}`},
+    shon:{champ:'Campeón',fmvp:'MVP de las Finales',mvp:'MVP',dpoy:'DPOY',as:'All-Star',anba:t=>'All-NBA '+({'1st':'1.º','2nd':'2.º','3rd':'3.º'}[t]||t),
+      adef:t=>t===1?'1.er quinteto defensivo':'2.º quinteto defensivo'},
     seas:n=>n===1?'1 temporada':n+' temporadas'},
   blocks:{PROD:'Producción',EFIC:'Eficiencia',IMPACTO:'Impacto',DEF:'Defensa',PLAYOFFS:'Playoffs',TITULOS:'Títulos',PREMIOS:'Premios'},
   tips:{PROD:'Pts, reb, as, robos y tapones por partido en z-score de su temporada',
@@ -201,6 +204,7 @@ es:{
     seasonsNote:n=>`Sus ${n} temporadas computables (1.000+ minutos; antes de 1952, por partidos), ordenadas por este bloque. Las 3 primeras en negrita. Si tiene menos de 7, las que faltan cuentan como 0.`,
     value:'Valor',season:'Temp.',team:'Equipo',
     cols:{PROD:['PTS','REB','AST','ROB','TAP'],EFIC:['TS%','Pts añad.','Pérd. %'],IMPACTO:['WS/48','BPM'],DEF:['DBPM','DWS/48','Rob. %','Tap. %','Reb. d. %']},
+    defX:['Rob/p','Tap/p','Reb d/p','All-Def'],tierS:['—','1.º','2.º'],allSeasons:n=>`Sus ${n} temporadas de 1.000+ minutos, de mejor a peor; en negrita, las 3 mejores.`,
     defRec:(a1,a2,dw,dv)=>`El 25 % del bloque es reconocimiento: All-Defense (${a1} en el primer equipo, ${a2} en el segundo) y votos al DPOY (${dw} ${dw===1?'ganado':'ganados'}${dv?', votado '+dv+' años':''}). El 75 %, estas estadísticas.`,
     poSum:(q,pr,fin,wp,ws)=>`Nivel en sus mejores ${wp} minutos de playoffs: ${q}. Previsión por su liga regular: ${pr}. Nivel que cuenta, más cerca del real cuanto más jugó: ${fin} (80 % del bloque). Win Shares acumuladas en playoffs: ${ws} (20 %).`,
     poCols:['Año','Equipo','PJ','MIN','PTS','REB','AST','BPM','WS','Nivel'],poMark:'En negrita, las eliminatorias que entran en sus mejores 4.000 minutos.',
@@ -302,6 +306,7 @@ en:{
     ts:v=>`His TS% was ${v}; points added are (his TS% − his league’s) × his attempts per game.`,
     tov:'For turnovers the z has its sign flipped: losing the ball less than his league adds.',
     def:(t,dp)=>`The defense block is 75% this value and 25% defensive recognition that year: All-Defense ${t} · DPOY vote share ${dp}.`,
+    defPG:(s,b,d)=>`Per game: ${s} steals · ${b} blocks · ${d} defensive rebounds.`,
     po:(z,e,m,l,w)=>`Level in these playoffs: ${z} (against the players in those same playoffs). Prediction from his regular season that year: ${e}. Level that counts, closer to the real one the more he played (${m} minutes; at 600 real and prediction weigh the same): ${l} (80%). Win Shares in these playoffs: ${w} (20%).`,
     poNone:e=>`No playoffs that year: his prediction from the regular season counts (${e}) and 0 Win Shares.`,
     ring:(sh,v,f)=>`Champion. He produced ${sh} of his team’s Win Shares in those playoffs, so the ring is worth ${v} (70%). Finals MVP: ${f} (30%).`,
@@ -389,13 +394,15 @@ en:{
   lg_attr:'<b>Attribution.</b> The original data keeps its source licenses. If you reuse this index, credit Basketball-Reference.',
   lg_aff:'<b>No affiliation.</b> STATGOAT is not affiliated with or endorsed by the NBA, the NBPA or Basketball-Reference.',
   lg_war:'<b>No warranty.</b> This is a historical analysis under one specific weighting. It is not a prediction, betting advice or settled truth.',
-  pc:{ovr:'SCORE',poLine:(g,m)=>`Playoffs: ${g} games · ${m} min`,ponote:'“Playoffs only” view: each block from 0 to 99 (50 the average, +4.5 = 99), measured only in the playoffs against players with 500+ playoff minutes. Playoffs and Awards don’t count in this view. Tap a block to see where he stands against everyone.',mean:'average',open:'Open',better:x=>`better than ${x}`,best:'the best of all',tie:x=>`at the lowest value, along with ${x} of players`,tap:'Each dot is a player; the line is the average. Tap a dot to see who it is.',
+  pc:{ovr:'SCORE',line:['PTS','REB','AST','STL','BLK'],pgRS:'Per game · regular season',pgPO:'Per game · playoffs',pgS:'Per game',poLine:(g,m)=>`Playoffs: ${g} games · ${m} min`,ponote:'“Playoffs only” view: each block from 0 to 99 (50 the average, +4.5 = 99), measured only in the playoffs against players with 500+ playoff minutes. Playoffs and Awards don’t count in this view. Tap a block to see where he stands against everyone.',mean:'average',open:'Open',better:x=>`better than ${x}`,best:'the best of all',tie:x=>`at the lowest value, along with ${x} of players`,tap:'Each dot is a player; the line is the average. Tap a dot to see who it is.',
     npts:(n,y)=>y?`${mil(n)} players in ${seasonLabel(y)}`:`${mil(n)} players`,
     hint:'Tap a block to see where he stands against everyone else.',more:'See the calculation and all the stats ▼',less:'Hide the details ▲',
     note:'Each block from 0 to 99. It is not a percentage or a score out of 100: it is the same standard deviation used in the calculation, on another scale. 50 is the average, each deviation is worth 10.9 points and +4.5 is 99. Score and rank are the rankings’ ones with your weights. Tap a block to see where he stands against every player and what share he beats.',
     snote:'Each block from 0 to 99, on the same scale as the player cards: not a percentage but the standard deviation (50 the average, +4.5 = 99). Score and rank are the Best seasons ones with your weights. Tap a block to compare it with every player that season.',
-    hon:{ring:n=>n===1?'1 ring':n+' rings',fmvp:n=>n+' Finals MVP',mvp:n=>n+' MVP',dpoy:n=>n+' DPOY',ast:n=>n+' All-Star'},
-    shon:{champ:'Champion',fmvp:'Finals MVP',mvp:'MVP',dpoy:'DPOY',as:'All-Star',anba:t=>'All-NBA '+t},
+    hon:{ring:n=>n===1?'1 ring':n+' rings',fmvp:n=>n+' Finals MVP',mvp:n=>n+' MVP',dpoy:n=>n+' DPOY',ast:n=>n+' All-Star',
+      adef:(n,n1)=>`${n}× All-Defensive${n1?` (${n1} first team)`:''}`},
+    shon:{champ:'Champion',fmvp:'Finals MVP',mvp:'MVP',dpoy:'DPOY',as:'All-Star',anba:t=>'All-NBA '+t,
+      adef:t=>t===1?'All-Defensive 1st Team':'All-Defensive 2nd Team'},
     seas:n=>n===1?'1 season':n+' seasons'},
   blocks:{PROD:'Production',EFIC:'Efficiency',IMPACTO:'Impact',DEF:'Defense',PLAYOFFS:'Playoffs',TITULOS:'Titles',PREMIOS:'Awards'},
   tips:{PROD:'Points, rebounds, assists, steals and blocks per game, as a z-score within their season',
@@ -432,6 +439,7 @@ en:{
     seasonsNote:n=>`His ${n} countable seasons (1,000+ minutes; before 1952, by games), sorted by this block. Top 3 in bold. If he has fewer than 7, the missing ones count as 0.`,
     value:'Value',season:'Season',team:'Team',
     cols:{PROD:['PTS','REB','AST','STL','BLK'],EFIC:['TS%','Pts added','TOV%'],IMPACTO:['WS/48','BPM'],DEF:['DBPM','DWS/48','STL%','BLK%','DRB%']},
+    defX:['STL/g','BLK/g','DRB/g','All-Def'],tierS:['—','1st','2nd'],allSeasons:n=>`His ${n} seasons of 1,000+ minutes, best to worst; the top 3 in bold.`,
     defRec:(a1,a2,dw,dv)=>`25% of the block is recognition: All-Defense (${a1} first team, ${a2} second team) and DPOY votes (${dw} won${dv?', received votes in '+dv+' seasons':''}). The other 75%, these stats.`,
     poSum:(q,pr,fin,wp,ws)=>`Level over his best ${wp} playoff minutes: ${q}. Prediction from his regular season: ${pr}. Level that counts, closer to the real one the more he played: ${fin} (80% of the block). Total playoff Win Shares: ${ws} (20%).`,
     poCols:['Year','Team','G','MIN','PTS','REB','AST','BPM','WS','Level'],poMark:'In bold, the runs that make up his best 4,000 minutes.',
@@ -1183,6 +1191,7 @@ function spanel(r,k,det){
     if(k==='EFIC') h+=`<p class="pnote">${e.ts(pc(x[15]))} ${e.tov}</p>`;
     if(k==='DEF'){
       const a=(det.a||[]).find(q=>q[0]===y)||[];
+      h+=`<p class="pnote">${e.defPG(nf(x[13]),nf(x[14]),nf(x[41]))}</p>`;
       h+=`<p class="pnote">${e.def(d.tier[a[5]]||'—', a[7]?pc(a[7])+(a[8]?' ★':''):'—')}</p>`;
     }
     if(sg(r,'live')) h+=`<p class="pnote">${e.liveZ(YLIVE.minq)}</p>`;
@@ -1230,6 +1239,7 @@ function sdetail(r,o){
     <div class="card"><h4>${d.rs}</h4><dl class="kv">
       <dt>${T().posLab}</dt><dd>${T().posOne[g('pos')]||'—'}</dd>
       <dt>${c.pts}</dt><dd>${nf(g('ppg'))}</dd><dt>${c.reb}</dt><dd>${nf(g('rpg'))}</dd><dt>${c.ast}</dt><dd>${nf(g('apg'))}</dd>
+      <dt>${c.stl}</dt><dd>${nf(g('spg'))}</dd><dt>${c.blk}</dt><dd>${nf(g('bpg'))}</dd>
       <dt>TS%</dt><dd>${pc(g('ts'))}</dd><dt>PER</dt><dd>${nf(g('per'))}</dd><dt>BPM</dt><dd>${nf(g('bpm'))}</dd></dl></div>
     <div class="card"><h4>${d.po}</h4>${po}</div>
     <div class="card"><h4>${d.aw}</h4><dl class="kv">
@@ -1295,10 +1305,11 @@ const RATE=v=>v==null||!Number.isFinite(v)?'—':Math.max(1,Math.min(99,Math.rou
 const RATE1=v=>Math.max(0,Math.min(99,50+RSL*v)).toFixed(1).replace('.',LANG==='es'?',':'.');   // con un decimal, al tocar el bloque
 let FULLD=false;                                   // detalle completo de la ficha abierto
 function pcard(o){
-  const {head,att,hon,note,ctx}=o;
+  const {head,att,hon,note,ctx,line}=o;
   return `<div class="pcard" style="grid-column:1/-1" data-kind="${ctx.kind}" data-id="${ctx.id}" data-y="${ctx.y||''}" data-n="${head.n.replace(/"/g,'&quot;')}">
     <div class="pc-top"><div class="pc-ovr"><b>${head.sc}</b><span>${T().pc.ovr}</span><em>#${head.rk}</em></div>
       <div class="pc-id"><h3>${head.n}</h3>${head.l.map(x=>`<p>${x}</p>`).join('')}</div></div>
+    ${line?`<div class="pc-line" aria-label="${line.cap}">${line.v.map((v,i)=>`<span><b>${v==null?'—':nf(v)}</b>${T().pc.line[i]}</span>`).join('')}<em>${line.cap}</em></div>`:''}
     <div class="pc-att">${att.map(a=>a.r==='—'?`<div class="pa" style="--c:${a.c};--v:0%"><b>—</b><span>${a.l}</span><i></i></div>`
       :`<button type="button" class="pa" data-act="dist" data-k="${a.k}" aria-expanded="false" style="--c:${a.c};--v:${a.r}%"><b>${a.r}</b><span>${a.l}</span><i></i></button>`).join('')}</div>
     <div class="pc-dist" hidden></div>
@@ -1308,19 +1319,23 @@ function pcard(o){
 function playerCard(p,o){
   const g=k=>get(p,k), t=T(), h=t.pc.hon;
   const hon=[['ring',g('ring')],['fmvp',g('fmvp')],['mvp',g('mvp')],['dpoy',g('dpoy')],['ast',g('ast')]].filter(x=>x[1]>0).map(x=>h[x[0]](x[1]));
+  if(g('adn')>0) hon.push(h.adef(g('adn'),g('adn1')));
+  const line=pov&&g('pog')?{cap:t.pc.pgPO,v:[g('po'),g('porpg'),g('poapg'),g('pospg'),g('pobpg')]}
+                         :{cap:t.pc.pgRS,v:[g('ppg'),g('rpg'),g('apg'),g('spg'),g('bpg')]};
   const teams=(g('tm')||[]).join(' · ');
   const pol=pov&&g('pog')?t.pc.poLine(mil(g('pog')),mil(Math.round(g('pomp')||0))):'';
   return pcard({head:{sc:Math.round(o.s),rk:o.rk,n:g('n'),
       l:[[t.posOne[g('pos')],`${g('y0')}–${g('y1')}`,t.pc.seas(g('sea'))].filter(Boolean).join(' · '), teams+(g('lg')&&g('lg')!=='NBA'?' · '+g('lg'):''), pol].filter(Boolean)},
-    att:BLOCKS.map(b=>({k:b.k,c:b.c,l:bn(b.k),r:RATE(g(b.k))})), hon, note:pov?t.pc.ponote:t.pc.note, ctx:{kind:'p',id:g('id')}});
+    att:BLOCKS.map(b=>({k:b.k,c:b.c,l:bn(b.k),r:RATE(g(b.k))})), hon, line, note:pov?t.pc.ponote:t.pc.note, ctx:{kind:'p',id:g('id')}});
 }
 function seasonCard(r,o){
   const g=k=>sg(r,k), t=T(), h=t.pc.shon;
   const ex=g('live')?new Set(BLOCKS.map(b=>b.k).filter(k=>!liveKeys().includes(k))):new Set();
-  const hon=[g('champ')&&h.champ, g('fmvp')&&h.fmvp, g('mvp')&&h.mvp, g('dpoy')&&h.dpoy, g('anba')&&h.anba(g('anba')), g('as')&&h.as].filter(Boolean);
+  const hon=[g('champ')&&h.champ, g('fmvp')&&h.fmvp, g('mvp')&&h.mvp, g('dpoy')&&h.dpoy, g('anba')&&h.anba(g('anba')), g('adt')&&h.adef(g('adt')), g('as')&&h.as].filter(Boolean);
   return pcard({head:{sc:Math.round(o.s),rk:o.rk,n:g('n'),
       l:[[t.posOne[g('pos')],seasonLabel(g('y'))].filter(Boolean).join(' · '), g('tm')+(g('lg')&&g('lg')!=='NBA'?' · '+g('lg'):'')].filter(Boolean)},
-    att:BLOCKS.map(b=>({k:b.k,c:b.c,l:bn(b.k),r:ex.has(b.k)?'—':RATE(g(b.k))})), hon, note:t.pc.snote, ctx:{kind:'s',id:g('id'),y:g('y')}});
+    att:BLOCKS.map(b=>({k:b.k,c:b.c,l:bn(b.k),r:ex.has(b.k)?'—':RATE(g(b.k))})), hon,
+    line:{cap:t.pc.pgS,v:[g('ppg'),g('rpg'),g('apg'),g('spg'),g('bpg')]}, note:t.pc.snote, ctx:{kind:'s',id:g('id'),y:g('y')}});
 }
 /* ---------- gráfico de puntos de un bloque: cada punto es un jugador ---------- */
 function toggleDist(btn){
@@ -1466,6 +1481,14 @@ function xpanel(p,k,det){
       const a=det.a||[]; const a1=a.filter(x=>x[5]===1).length, a2=a.filter(x=>x[5]===2).length;
       const dw=a.filter(x=>x[8]).length, dv=a.filter(x=>x[7]).length;
       h+=`<p class="pnote">${d.defRec(a1,a2,dw,dv)}</p>`;
+    }
+    if(k==='DEF'){
+      const aw=new Map((det.a||[]).map(x=>[x[0],x]));
+      const adc=y=>{ const x=aw.get(y)||[]; return (d.tierS[x[5]]||'—')+(x[8]?' · DPOY':''); };
+      h+=`<p class="pnote">${d.allSeasons(ss.length)}</p>`;
+      h+=xtable([d.season,d.team,d.value,d.defX[3],...d.defX.slice(0,3),...d.cols[k]], ss.map(r=>[sl(r[0]),r[1]+(r[2]==='ABA'?' · ABA':''),zf(r[bi]),
+        adc(r[0]),nf(r[13]),nf(r[14]),nf(r[41]),...stat(r)]), i=>i<3);
+      return h;
     }
     h+=`<p class="pnote">${d.seasonsNote(ss.length)}</p>`;
     h+=xtable([d.season,d.team,d.value,...d.cols[k]], ss.slice(0,7).map(r=>[sl(r[0]),r[1]+(r[2]==='ABA'?' · ABA':''),zf(r[bi]),...stat(r)]), i=>i<3);

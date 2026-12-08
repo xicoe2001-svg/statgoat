@@ -282,6 +282,10 @@ td.bar{width:38%;min-width:130px}
 .sl.off{opacity:.38}
 .sl.off input{pointer-events:none}
 table.seas tr.cnt td{background:rgba(31,26,20,.06)}
+.pc-line{display:grid;grid-template-columns:repeat(5,1fr);border-bottom:1px solid var(--maple-deep);padding:10px 14px 8px;position:relative}
+.pc-line span{display:flex;flex-direction:column;align-items:center;font-family:Archivo;font-size:10px;font-weight:700;letter-spacing:.08em;color:var(--ink-soft)}
+.pc-line b{font-size:19px;font-weight:800;letter-spacing:-.01em;color:var(--ink);line-height:1.1}
+.pc-line em{grid-column:1/-1;text-align:center;font-style:normal;font-family:Archivo;font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-soft);opacity:.75;margin-top:4px}
 .pc-hon{display:flex;flex-wrap:wrap;gap:6px;padding:0 14px 12px}
 .pc-hon span{font-family:Archivo;font-size:11px;font-weight:600;letter-spacing:.02em;border:1px solid var(--ink);padding:3px 8px;background:var(--line)}
 .pc-note{font-size:12px;line-height:1.4;color:var(--ink-soft);margin:0;padding:0 14px 12px}
@@ -328,6 +332,7 @@ tr.det td{padding:2px 8px 22px;background:var(--line)}
 .xp{padding:4px 0 12px 12px;border-left:2px solid var(--maple-deep);margin:0 0 6px 4px}
 .xp .xrk{font-family:Archivo;font-weight:600;font-size:11px;margin:4px 0}
 .xt{overflow-x:auto}
+.xt td:first-child{white-space:nowrap}
 tr.xbold td{font-weight:700}
 table.seas{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:2px}
 table.seas th{font-size:9.5px;padding:0 5px 3px 0;border-bottom:1px solid var(--grain)}

@@ -68,6 +68,17 @@ def car_rows(s):
 
 
 rows = car_rows(s)
+# quintetos defensivos (All-Defense) por temporada y por jugador, y robos/tapones por partido en playoffs
+_src = pd.read_pickle(OUT / 'awards_src.pkl')
+_adf = _src['eos'][_src['eos'].type == 'All-Defense']
+ADT = {(r.player_id, int(r.season)): {'1st': 1, '2nd': 2}.get(r.number_tm, 2) for r in _adf.itertuples()}
+ADN = _adf.groupby('player_id').size().to_dict()
+ADN1 = _adf[_adf.number_tm == '1st'].groupby('player_id').size().to_dict()
+_ps = pd.read_pickle(OUT / 'playoff_seasons.pkl')
+POSB = {}
+for _k in ['stl', 'blk']:
+    _v = _ps[_ps[_k + '_pg'].notna() & (_ps['g'] > 0)]
+    POSB[_k] = ((_v[_k + '_pg'] * _v['g']).groupby(_v['player_id']).sum() / _v.groupby('player_id')['g'].sum()).to_dict()
 
 # --------------------------------------------------- cabecera columnar
 FIELDS = ['rk', 'n', 'sc',                                     # 0-2
@@ -80,7 +91,8 @@ FIELDS = ['rk', 'n', 'sc',                                     # 0-2
           'po', 'pog', 'pomp', 'porpg', 'poapg', 'pots', 'poper', 'pows', 'pobpm', 'poruns', 'poplus',  # playoffs
           'ring', 'best', 'fmvp', 'mvp', 'mvps_v', 'dpoy', 'anba', 'adef', 'ast',  # 45-53
           'cov', 'rec', 'lg', 'seas', 'tm',                    # 54-58
-          'tx3p', 'pos', 'id', 'r10', 'r90', 't1']             # 59-64
+          'tx3p', 'pos', 'id', 'r10', 'r90', 't1',             # 59-64
+          'adn', 'adn1', 'pospg', 'pobpg']                     # 65-68 quintetos defensivos; robos y tapones en playoffs
 
 r2 = lambda v, d=2: None if v is None or (isinstance(v, float) and np.isnan(v)) else round(float(v), d)
 i0 = lambda v: None if pd.isna(v) else int(v)
@@ -112,6 +124,8 @@ def row(r, rows):
         r['lg_main'], seas, teams,
         i0(r['x3p_total']), str(r['pos'] or ''),
         r['player_id'], i0(r['rank_p10']), i0(r['rank_p90']), r2(r['rank_top1'], 3),
+        ADN.get(r['player_id'], 0), ADN1.get(r['player_id'], 0),
+        r2(POSB['stl'].get(r['player_id']), 1), r2(POSB['blk'].get(r['player_id']), 1),
     ]
 
 
@@ -164,7 +178,7 @@ for k in BK:
 TS = T.loc[sorted(keep)]
 SFIELDS = ['n', 'y', 'tm', 'lg', *BK, 'ppg', 'rpg', 'apg', 'ts', 'per', 'bpm',
            'pog', 'popg', 'mvp', 'dpoy', 'champ', 'fmvp', 'mvps', 'anba', 'as', 'srk', 'pos', 'id', 'rv', 'pol', 'poe', 'poz', 'pow', 'pows',
-           'potw', 'potwp', 'live', 'g', 'mp', 'drk', 'frs']
+           'potw', 'potwp', 'live', 'g', 'mp', 'drk', 'frs', 'spg', 'bpg', 'adt']
 
 
 # --------------------------------------------------- tendencia diaria de la temporada en curso
@@ -213,6 +227,7 @@ def srow(r):
         int(r['potw']), r2(r['potwp'], 1), int(r['live']), i0(r['g']), i0(r['mp']),
         DRK.get(r['player_id']) if int(r['live']) else None,
         FRS.get((r['player_id'], int(r['season'])), ''),
+        r2(r['stl_per_game'], 1), r2(r['blk_per_game'], 1), ADT.get((r['player_id'], int(r['season'])), 0),
     ]
 
 
@@ -431,7 +446,16 @@ def det_row(r):
             rn(r.ts_percent, 3), rn(r.tsa, 1), rn(r.tov_percent, 1),
             rn(r.per, 1), rn(r.ws_48, 3), rn(r.bpm, 1),
             rn(r.dbpm, 1), rn(r.dws_48, 3), rn(r.stl_percent, 1), rn(r.blk_percent, 1), rn(r.drb_percent, 1),
-            *[rn(getattr(r, c)) for c in ZC]]
+            *[rn(getattr(r, c)) for c in ZC],
+            rn(_drb_pg(r), 1)]
+
+
+def _drb_pg(r):
+    """Rebotes defensivos por partido = (rebotes - ofensivos) / partidos (desde 1973-74)."""
+    t, o, g = getattr(r, 'trb_tot', None), getattr(r, 'orb_tot', None), getattr(r, 'g', None)
+    if t is None or o is None or not g or pd.isna(t) or pd.isna(o) or pd.isna(g):
+        return None
+    return (t - o) / g
 
 
 # temporadas con traspaso, una fila por equipo (para la ficha por franquicia)

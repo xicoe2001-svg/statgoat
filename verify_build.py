@@ -159,7 +159,7 @@ if LV.get('live'):
     check(len(lv) >= 50 and lv['season'].eq(LV['live']).all() and not SF['season'].eq(LV['live']).any(),
           f"temporada en curso {LV['live']}: {len(lv)} jugadores con {LV['minc']}+ minutos, fuera de Mejores temporadas")
 # ------------------------------------------------- vista previa de enlaces y evolución
-for f in ['og.png', 'favicon.svg', 'apple-touch-icon.png']:
+for f in ['og.png', 'favicon.ico', 'icon-192.png', 'apple-touch-icon.png']:
     check((ROOT / f).exists(), f'vista previa de enlaces: {f}')
 check('og:image' in txt and 'twitter:card' in txt, 'vista previa de enlaces: etiquetas Open Graph en la web')
 check(all(k in txt for k in ['id="infobtn"', 'data-ip="how"', 'data-ip="eras"', 'data-ip="src"', 'data-i18n="ft_src"', 'https://www.basketball-reference.com/']),
